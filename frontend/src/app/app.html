@@ -223,7 +223,10 @@
         <form class="busqueda-formulario" (ngSubmit)="buscarEnvio()">
           <label for="numeroGuia">Número de guía</label>
           <div class="campo-busqueda">
-            <i class="pi pi-search" aria-hidden="true"></i>
+            <svg class="icono-busqueda" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10.7 4.3a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8Z" />
+              <path d="m15.4 15.4 4.4 4.4M8.2 10.7h5M10.7 8.2v5" />
+            </svg>
             <input
               pInputText
               id="numeroGuia"
@@ -249,10 +252,10 @@
         <app-seguimiento-envios [rolUsuario]="sesion.usuario()!.rol" (abrirDetalle)="consultarDesdeSeguimiento($event)" />
       }
       @if (enviosVisible()) {
-        <app-envios [puedeCrear]="true" [rolUsuario]="sesion.usuario()!.rol" [sucursalIdUsuario]="sesion.usuario()!.sucursalId" />
+        <app-envios [puedeCrear]="true" />
       }
       @if (despachosVisible()) {
-        <app-despachos [sucursalIdUsuario]="sesion.usuario()!.sucursalId" />
+        <app-despachos [nombreUsuario]="sesion.usuario()?.nombreCompleto || sesion.usuario()?.nombreUsuario || ''" [sucursalIdUsuario]="sesion.usuario()!.sucursalId" />
       }
       @if (recepcionesVisible()) { <app-recepciones /> }
       @if (crearUsuarioVisible() && sesion.usuario(); as usuarioActual) {
@@ -281,23 +284,26 @@
         <span class="consulta-estado">{{ nombreEstado(envio.estadoActual) }}</span>
         <div class="consulta-codigo-barras"><app-codigo-barras [valor]="envio.numeroGuia" /></div>
         <dl>
-          <div><dt>Origen</dt><dd>{{ envio.puntoOrigen }}</dd></div>
-          <div><dt>Destino</dt><dd>{{ envio.puntoDestino }}</dd></div>
+          <div><dt>En posesión de</dt><dd>{{ envio.enPosesion }}</dd></div>
+          <div><dt>Origen</dt><dd>{{ envio.puntoOrigen || 'Sin envío asignado' }}</dd></div>
+          <div><dt>Destino</dt><dd>{{ envio.puntoDestino || 'Sin envío asignado' }}</dd></div>
           <div><dt>Contenido</dt><dd>{{ envio.descripcion }}</dd></div>
           <div><dt>Paquetes</dt><dd>{{ envio.cantidadPaquetes }}</dd></div>
           <div><dt>Fecha de registro</dt><dd>{{ envio.fechaCreacion | date: 'dd/MM/yyyy, h:mm a' }}</dd></div>
         </dl>
+        @if (envio.puntoOrigen && envio.puntoDestino) {
         <button class="mapa-trazabilidad" type="button" (click)="ampliarMapa()" aria-label="Ampliar mapa de trazabilidad">
           <span class="mapa-titulo">Mapa de trazabilidad</span>
           <span class="mapa-lienzo" [attr.data-estado]="envio.estadoActual">
             <span class="mapa-trama" aria-hidden="true"></span>
             <span class="mapa-ruta" aria-hidden="true"></span>
-            <span class="mapa-punto origen activo"><i></i><b>Origen</b><small>{{ envio.puntoOrigen }}</small></span>
+            <span class="mapa-punto origen activo"><i></i><b>Origen</b><small>{{ envio.puntoOrigen || 'Sin envío asignado' }}</small></span>
             <span class="mapa-punto transito" [class.activo]="envio.estadoActual === 'en_transito' || envio.estadoActual === 'recibido'"><i></i><b>En tránsito</b><small>Ruta de traslado</small></span>
-            <span class="mapa-punto destino" [class.activo]="envio.estadoActual === 'recibido'"><i></i><b>Destino</b><small>{{ envio.puntoDestino }}</small></span>
+            <span class="mapa-punto destino" [class.activo]="envio.estadoActual === 'recibido'"><i></i><b>Destino</b><small>{{ envio.puntoDestino || 'Sin envío asignado' }}</small></span>
           </span>
           <small class="mapa-ayuda">Pulsa el mapa para ampliarlo</small>
         </button>
+        }
       } @else {
         <span class="seccion-etiqueta">SEGUIMIENTO</span>
         <h2 id="titulo-resultado-guia">Guía no encontrada</h2>
@@ -314,9 +320,9 @@
       <header><div><span class="seccion-etiqueta">TRAZABILIDAD</span><h2 id="titulo-mapa-ampliado">{{ envio.numeroGuia }}</h2></div><button type="button" (click)="cerrarMapa()">Cerrar</button></header>
       <div class="mapa-lienzo mapa-lienzo-grande" [attr.data-estado]="envio.estadoActual">
         <span class="mapa-trama" aria-hidden="true"></span><span class="mapa-ruta" aria-hidden="true"></span>
-        <span class="mapa-punto origen activo"><i></i><b>Origen</b><small>{{ envio.puntoOrigen }}</small></span>
+        <span class="mapa-punto origen activo"><i></i><b>Origen</b><small>{{ envio.puntoOrigen || 'Sin envío asignado' }}</small></span>
         <span class="mapa-punto transito" [class.activo]="envio.estadoActual === 'en_transito' || envio.estadoActual === 'recibido'"><i></i><b>En tránsito</b><small>Ruta de traslado</small></span>
-        <span class="mapa-punto destino" [class.activo]="envio.estadoActual === 'recibido'"><i></i><b>Destino</b><small>{{ envio.puntoDestino }}</small></span>
+        <span class="mapa-punto destino" [class.activo]="envio.estadoActual === 'recibido'"><i></i><b>Destino</b><small>{{ envio.puntoDestino || 'Sin envío asignado' }}</small></span>
       </div>
       <footer><span>Estado actual</span><strong>{{ nombreEstado(envio.estadoActual) }}</strong></footer>
     </section>

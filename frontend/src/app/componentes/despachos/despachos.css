@@ -32,3 +32,9 @@
 .lista-despachos article strong, .lista-despachos article b { color: #236fbd; }
 .lista-despachos article small { margin-top: 4px; color: #61708a; }
 @media (max-width: 650px) { .despacho-formulario { grid-template-columns: 1fr; padding: 20px; } .despacho-formulario > *, .campo-guia, .carga, .acciones { grid-column: 1; } .campo-guia { grid-template-columns: 1fr; } .acciones button { width: 100%; } .lista-despachos { padding: 20px; } .lista-despachos article { grid-template-columns: 1fr; gap: 10px; } .despacho-datos { text-align: left; } }
+.carga .paquete-disponible { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.carga .paquete-disponible input { width: 18px; height: 18px; flex: 0 0 18px; }
+.carga .paquete-disponible span { min-width: 0; overflow-wrap: anywhere; }
+.carga .paquete-disponible small { display: block; }
+.posesion-actual { display: flex; align-items: center; padding: 0 14px; border: 1px solid #c3d1e0; border-radius: 8px; background: #edf4fccc; overflow-wrap: anywhere; }
+.despacho-datos span { overflow-wrap: anywhere; }

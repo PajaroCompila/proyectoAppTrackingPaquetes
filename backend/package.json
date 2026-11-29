@@ -8,6 +8,8 @@
     "start": "node dist/servidor.js",
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:operaciones": "npm run build && node scripts/verificar-operaciones.mjs",
+    "test:aplicacion": "npm run build && node scripts/verificar-aplicacion.mjs && node scripts/verificar-operaciones.mjs",
     "admin:inicializar": "tsx src/comandos/inicializarAdministrador.ts"
   },
   "keywords": [],

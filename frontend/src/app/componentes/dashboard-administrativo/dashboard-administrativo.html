@@ -14,12 +14,12 @@
   <div class="dashboard-grid">
     <section class="panel actividad-reciente">
       <header><div><span class="seccion-etiqueta">PAQUETES</span><h3>Últimos registros</h3></div><small>{{ usuariosActivos() }} usuarios activos</small></header>
-      <div class="tabla-cabecera"><span>Guía</span><span>Ruta</span><span>Estado</span><span>Fecha</span></div>
+      <div class="tabla-cabecera"><span>Guía</span><span>Contenido</span><span>Estado</span><span>Fecha</span></div>
       @if (ultimosPaquetes().length === 0) { <p class="sin-datos">No hay paquetes registrados.</p> }
       @for (paquete of ultimosPaquetes(); track paquete.envioId) {
         <div class="fila-paquete">
           <strong>{{ paquete.numeroGuia }}</strong>
-          <span>{{ paquete.puntoOrigen }} → {{ paquete.puntoDestino }}</span>
+          <span>{{ paquete.descripcion }}</span>
           <b [attr.data-estado]="paquete.estadoActual">{{ nombreEstado(paquete.estadoActual) }}</b>
           <small>{{ paquete.fechaCreacion | date: 'dd/MM/yyyy' }}</small>
         </div>

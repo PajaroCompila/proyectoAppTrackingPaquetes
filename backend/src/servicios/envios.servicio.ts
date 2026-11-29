@@ -8,13 +8,11 @@ import { normalizarTexto } from "../utilidades/normalizar.js";
 export class ServicioEnvios {
   constructor(private readonly repositorio: RepositorioEnvios) {}
 
-  listar(identidad: IdentidadAutenticada): Promise<Envio[]> {
+  listar(identidad: IdentidadAutenticada) {
     return this.repositorio.listar(identidad);
   }
 
   async crear(identidad: IdentidadAutenticada, datos: DatosEnvio): Promise<Envio> {
-    if (identidad.rol !== "administrador" && datos.puntoOrigenId !== identidad.sucursalId) throw new ErrorAplicacion(403, "ORIGEN_NO_PERMITIDO", "El origen debe ser tu sucursal asignada");
-    if (datos.puntoOrigenId === datos.puntoDestinoId) throw new ErrorAplicacion(400, "RUTA_INVALIDA", "El origen y el destino deben ser diferentes");
     const normalizados = { ...datos, nombreRemitente: normalizarTexto(datos.nombreRemitente), nombreDestinatario: normalizarTexto(datos.nombreDestinatario), descripcion: normalizarTexto(datos.descripcion), telefonoRemitente: datos.telefonoRemitente.trim(), telefonoDestinatario: datos.telefonoDestinatario.trim() };
     const numeroGuia = `PA-${new Date().getFullYear()}-${randomInt(100000, 1000000)}`;
     return this.repositorio.crear(numeroGuia, identidad.usuarioId, normalizados);
@@ -31,8 +29,6 @@ export class ServicioEnvios {
   }
 
   async actualizar(identidad: IdentidadAutenticada, envioId: number, datos: ActualizacionEnvio): Promise<Envio> {
-    if (identidad.rol !== "administrador" && datos.puntoOrigenId !== identidad.sucursalId) throw new ErrorAplicacion(403, "ORIGEN_NO_PERMITIDO", "El origen debe ser tu sucursal asignada");
-    if (datos.puntoOrigenId === datos.puntoDestinoId) throw new ErrorAplicacion(400, "RUTA_INVALIDA", "El origen y el destino deben ser diferentes");
     const normalizados = { ...datos, nombreRemitente: normalizarTexto(datos.nombreRemitente), nombreDestinatario: normalizarTexto(datos.nombreDestinatario), descripcion: normalizarTexto(datos.descripcion), telefonoRemitente: datos.telefonoRemitente.trim(), telefonoDestinatario: datos.telefonoDestinatario.trim() };
     const actualizado = await this.repositorio.actualizar(envioId, identidad, normalizados);
     if (!actualizado) throw new ErrorAplicacion(404, "ENVIO_NO_ENCONTRADO", "El envío no existe");
@@ -43,9 +39,19 @@ export class ServicioEnvios {
     if (!(await this.repositorio.eliminar(envioId, identidad))) throw new ErrorAplicacion(404, "ENVIO_NO_ENCONTRADO", "El envío no existe");
   }
   listarRecepciones() { return this.repositorio.listarRecepciones(); }
-  listarDisponiblesParaRecepcion() { return this.repositorio.listarDisponiblesParaRecepcion(); }
+  listarRecepcionesDespachos() { return this.repositorio.listarRecepcionesDespachos(); }
+  async registrarRecepcionesDespachos(despachoIds: number[], usuarioRecibeId: number) {
+    const resultado = await this.repositorio.registrarRecepcionesDespachos(despachoIds, usuarioRecibeId);
+    if (!resultado) throw new ErrorAplicacion(400, 'RECEPCION_INVALIDA', 'No se registro el lote. Verifica que los envios tengan paquetes pendientes que no esten ya en tu posesion');
+    return resultado;
+  }
+  listarDisponiblesParaRecepcion(usuarioId: number) { return this.repositorio.listarDisponiblesParaRecepcion(usuarioId); }
   listarRecibidos(usuarioId: number) { return this.repositorio.listarRecibidos(usuarioId); }
   usuariosActivos() { return this.repositorio.usuariosActivos(); }
   async registrarRecepcion(datos: DatosRecepcion) { const resultado=await this.repositorio.registrarRecepcion(datos); if(!resultado) throw new ErrorAplicacion(400,"RECEPCION_INVALIDA","Verifica el envío y el usuario receptor"); return resultado; }
-  async registrarRecepciones(envioIds:number[],usuarioRecibeId:number) { const unicos=[...new Set(envioIds)]; const resultados=[]; for(const envioId of unicos) resultados.push(await this.registrarRecepcion({envioId,usuarioRecibeId})); return resultados; }
+  async registrarRecepciones(envioIds: number[], usuarioRecibeId: number) {
+    const resultados = await this.repositorio.registrarRecepciones(envioIds, usuarioRecibeId);
+    if (!resultados) throw new ErrorAplicacion(400, "RECEPCION_INVALIDA", "No se registro el lote. Verifica que los paquetes sigan en transito y no esten ya en tu posesion");
+    return resultados;
+  }
 }

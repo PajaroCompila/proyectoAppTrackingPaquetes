@@ -1,57 +1,42 @@
 <section class="seguimiento-listado" aria-labelledby="titulo-listado-envios">
   <header class="listado-cabecera">
-    <div>
-      <span class="seccion-etiqueta">SEGUIMIENTO</span>
-      <h2 id="titulo-listado-envios">Seguimiento de envíos</h2>
-      <p>Consulta tus registros y recepciones.</p>
-    </div>
-    <strong>{{ pestanaActiva() === 'envios' ? enviosFiltrados().length : recibidosFiltrados().length }} envíos</strong>
+    <div><span class="seccion-etiqueta">OPERACIÓN</span><h2 id="titulo-listado-envios">Seguimiento</h2></div>
+    <strong>{{ filtrados().length }} {{ tipo() }}</strong>
   </header>
-
-  <nav class="pestanas-seguimiento" aria-label="Listas de seguimiento">
-    <button type="button" [class.activa]="pestanaActiva() === 'envios'" (click)="pestanaActiva.set('envios')">{{ esAdministrador() ? 'Todos los envíos' : 'Mis envíos' }}</button>
-    <button type="button" [class.activa]="pestanaActiva() === 'recibidos'" (click)="pestanaActiva.set('recibidos')">Recibidos</button>
-  </nav>
-
-  @if (pestanaActiva() === 'envios' && esAdministrador()) {
-    <div class="filtros" aria-label="Filtros de envíos">
+  <app-pestanas-operacion base="seguimiento" [valor]="tipo()" (cambiar)="cambiarTipo($event)" />
+  <div id="seguimiento-contenido" role="tabpanel" [attr.aria-labelledby]="'seguimiento-'+tipo()">
+    <div class="vista-seguimiento" role="group" aria-label="Registros a consultar">
+      <button type="button" [attr.aria-pressed]="vista()==='registros'" (click)="vista.set('registros')">{{ esAdministrador() ? 'Todos los registros' : 'Mis registros' }}</button>
+      <button type="button" [attr.aria-pressed]="vista()==='recibidos'" (click)="vista.set('recibidos')">Recibidos</button>
+    </div>
+    <div class="filtros" aria-label="Filtros de seguimiento">
       <label>Usuario<input type="search" [(ngModel)]="usuario" placeholder="Nombre de usuario" /></label>
       <label>Sucursal<input type="search" [(ngModel)]="sucursal" placeholder="Origen o destino" /></label>
       <label>Número de guía<input type="search" [(ngModel)]="guia" placeholder="Número o últimos dígitos" /></label>
-      <label>Fecha<input type="date" [(ngModel)]="fecha" /></label>
+      <label>{{ vista()==='recibidos' ? 'Fecha de recepción' : 'Fecha de registro' }}<input type="date" [(ngModel)]="fecha" /></label>
       <label>Estado<select [(ngModel)]="estado"><option value="">Todos</option><option value="registrado">Registrado</option><option value="en_transito">En tránsito</option><option value="recibido">Recibido</option><option value="cancelado">Cancelado</option></select></label>
       <button type="button" (click)="limpiarFiltros()">Limpiar</button>
     </div>
-  }
-
-  @if (pestanaActiva() === 'envios') {
-  <div class="matriz-envios">
-    @if (cargando()) { <p>Cargando envíos...</p> }
-    @else if (mensaje()) { <p role="alert">{{ mensaje() }}</p> }
-    @else if (enviosFiltrados().length === 0) { <p>No hay envíos para mostrar.</p> }
-    @else {
-      <table>
-        <thead><tr><th>Guía</th>@if (esAdministrador()) { <th>Usuario</th> }<th>Origen</th><th>Destino</th><th>Fecha</th><th>Estado</th></tr></thead>
-        <tbody>@for (envio of enviosFiltrados(); track envio.envioId) {
-          <tr><td class="guia"><button type="button" title="Doble clic para ver el detalle" (dblclick)="mostrarDetalle(envio.numeroGuia)" (keydown.enter)="mostrarDetalle(envio.numeroGuia)">{{ envio.numeroGuia }}</button></td>@if (esAdministrador()) { <td>{{ envio.nombreUsuario }}</td> }<td>{{ envio.puntoOrigen }}</td><td>{{ envio.puntoDestino }}</td><td>{{ envio.fechaCreacion | date:'dd/MM/yyyy' }}</td><td><span class="estado" [attr.data-estado]="envio.estadoActual">{{ nombreEstado(envio.estadoActual) }}</span></td></tr>
-        }</tbody>
-      </table>
-    }
-  </div>
-  } @else {
-    <div class="filtros filtros-recibidos" aria-label="Filtros de envíos recibidos">
-      <label>Fecha de recepción<input type="date" [(ngModel)]="fechaRecibido" /></label>
-      <label>Estado<select [(ngModel)]="estadoRecibido"><option value="">Todos</option><option value="registrado">Registrado</option><option value="en_transito">En tránsito</option><option value="recibido">Recibido</option><option value="cancelado">Cancelado</option></select></label>
-      <button type="button" (click)="limpiarFiltrosRecibidos()">Limpiar</button>
-    </div>
     <div class="matriz-envios">
-      @if (recibidosFiltrados().length === 0) { <p>No hay envíos recibidos para mostrar.</p> }
+      @if (cargando()) { <p>Cargando seguimiento...</p> }
+      @else if (mensaje()) { <p role="alert">{{ mensaje() }} <button type="button" (click)="cargar()" title="Volver a cargar" aria-label="Volver a cargar"><svg class="icono-accion" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M18.4 16.7A8 8 0 1 1 20 12"/></svg></button></p> }
+      @else if (filtrados().length === 0) { <p>No hay {{ tipo() }} para mostrar.</p> }
       @else {
-        <table><thead><tr><th>Guía</th><th>Origen</th><th>Destino</th><th>Fecha de recepción</th><th>Estado</th></tr></thead>
-        <tbody>@for (envio of recibidosFiltrados(); track envio.envioId) {
-          <tr><td class="guia"><button type="button" title="Doble clic para ver el detalle" (dblclick)="mostrarDetalle(envio.numeroGuia)" (keydown.enter)="mostrarDetalle(envio.numeroGuia)">{{ envio.numeroGuia }}</button></td><td>{{ envio.puntoOrigen }}</td><td>{{ envio.puntoDestino }}</td><td>{{ envio.fechaRecepcion | date:'dd/MM/yyyy, h:mm a' }}</td><td><span class="estado" [attr.data-estado]="envio.estadoActual">{{ nombreEstado(envio.estadoActual) }}</span></td></tr>
-        }</tbody></table>
+        <table>
+          <thead><tr><th>Guía</th><th>Usuario</th><th>En posesión de</th><th>Origen</th><th>Destino</th><th>{{ vista()==='recibidos' ? 'Fecha de recepción' : 'Fecha de registro' }}</th><th>Estado</th></tr></thead>
+          <tbody>
+            @for (registro of filtrados(); track registro.clave) {
+              <tr>
+                <td class="guia"><button type="button" title="Ver detalle" (click)="abrirDetalle.emit(registro.numeroGuia)">{{ registro.numeroGuia }}</button><app-codigo-barras [valor]="registro.numeroGuia" /></td>
+                <td>{{ registro.nombreUsuario }}</td><td>{{ registro.enPosesion }}</td>
+                <td>{{ registro.puntoOrigen || 'Sin envío' }}</td><td>{{ registro.puntoDestino || 'Sin envío' }}</td>
+                <td>{{ (vista()==='recibidos' ? registro.fechaRecepcion : registro.fechaCreacion) | date:'dd/MM/yyyy, h:mm a' }}</td>
+                <td><span class="estado" [attr.data-estado]="registro.estadoActual">{{ nombreEstado(registro.estadoActual) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
       }
     </div>
-  }
+  </div>
 </section>

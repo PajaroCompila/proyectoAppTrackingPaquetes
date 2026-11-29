@@ -124,6 +124,31 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.menu-enlace .menu-icono {
+  box-sizing: content-box;
+  padding: 5px;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  background: #ffffff0b;
+}
+.menu-enlace.activo .menu-icono {
+  border-color: #ffffff3d;
+  background: #ffffff1c;
+}
+.icono-busqueda {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  z-index: 1;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: #57708d;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateY(-50%);
+}
 .menu-enlace span:not(.menu-cantidad) {
   flex: 1;
   font-size: 0.88rem;

@@ -4,8 +4,6 @@ import type { RepositorioDespachosSql } from '../repositorios/despachos.reposito
 import { ErrorAplicacion } from '../utilidades/errorAplicacion.js';
 
 const esquema = z.object({
-  placa: z.string().trim().min(5).max(15).regex(/^[A-Za-z0-9 -]+$/),
-  conductor: z.string().trim().min(3).max(120),
   puntoDestinoId: z.number().int().positive(),
   envioIds: z.array(z.number().int().positive()).min(1).max(100),
 });
@@ -17,16 +15,29 @@ export class ControladorDespachos {
     respuesta.json(await this.repositorio.listar(solicitud.identidad!));
   };
 
+  consultar = async (solicitud: Request, respuesta: Response) => {
+    const guia = String(solicitud.params.numeroGuia ?? '').trim().toUpperCase();
+    if (!/^EN-\d{4}-\d{6,10}$/.test(guia)) throw new ErrorAplicacion(400, 'GUIA_INVALIDA', 'Ingresa la guia completa del envio');
+    const despacho = await this.repositorio.consultar(guia);
+    if (!despacho) throw new ErrorAplicacion(404, 'GUIA_NO_ENCONTRADA', 'No encontramos un envio con esa guia');
+    respuesta.json(despacho);
+  };
+
+  listarRecibidos = async (solicitud: Request, respuesta: Response) => {
+    respuesta.json(await this.repositorio.listarRecibidos(solicitud.identidad!.usuarioId));
+  };
+
+  listarDisponiblesParaRecepcion = async (solicitud: Request, respuesta: Response) => {
+    respuesta.json(await this.repositorio.listarDisponiblesParaRecepcion(solicitud.identidad!.usuarioId));
+  };
+
   listarPaquetesDisponibles = async (solicitud: Request, respuesta: Response) => {
-    respuesta.json(await this.repositorio.listarPaquetesDisponibles(solicitud.identidad!.usuarioId));
+    respuesta.json(await this.repositorio.listarPaquetesDisponibles(solicitud.identidad!));
   };
 
   crear = async (solicitud: Request, respuesta: Response) => {
     const datos = esquema.parse(solicitud.body);
-    const creado = await this.repositorio.crear(solicitud.identidad!, {
-      ...datos,
-      placa: datos.placa.toUpperCase(),
-    });
+    const creado = await this.repositorio.crear(solicitud.identidad!, datos);
     if (!creado) {
       throw new ErrorAplicacion(400, 'DESPACHO_INVALIDO', 'Verifica las guías y la sucursal de destino');
     }

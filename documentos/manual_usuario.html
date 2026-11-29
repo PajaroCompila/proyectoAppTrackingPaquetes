@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Manual de usuario - Seguimiento de paquetes</title>
+  <style>
+    @page { size: A4 portrait; margin: 13mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #17283d; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+    .pagina { position: relative; min-height: 270mm; page-break-after: always; overflow: hidden; }
+    .pagina:last-child { page-break-after: auto; }
+    .franja { height: 7px; margin-bottom: 16px; border-radius: 6px; background: #101a4d; }
+    .marca { color: #101a4d; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { max-width: 150mm; margin: 34mm 0 8mm; color: #101a4d; font-size: 34px; line-height: 1.08; }
+    h2 { margin: 4px 0 10px; color: #102a50; font-size: 24px; }
+    h3 { margin: 15px 0 6px; color: #174f9f; font-size: 15px; }
+    p, li { color: #4c6078; font-size: 11.5px; line-height: 1.5; }
+    ul, ol { margin: 5px 0 0; padding-left: 20px; }
+    .subtitulo { max-width: 130mm; font-size: 16px; }
+    .fecha { margin-top: 12mm; color: #718198; font-size: 11px; }
+    .portada-caja { margin-top: 24mm; padding: 18mm; border: 1px solid #c9d5e1; border-radius: 14px; background: #eef4ff; }
+    .pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .paso, .nota { padding: 12px; border: 1px solid #cfdae7; border-radius: 10px; background: #f5f8fc; }
+    .paso strong { display: block; margin-bottom: 5px; color: #145aa8; font-size: 12px; }
+    .captura { width: 100%; max-height: 157mm; margin-top: 12px; padding: 5px; object-fit: contain; object-position: top; border: 1px solid #c9d5e1; border-radius: 10px; background: #e8f0ff; }
+    .captura.compacta { max-height: 136mm; }
+    .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .tabla { width: 100%; margin-top: 12px; border-collapse: collapse; }
+    .tabla th, .tabla td { padding: 9px; border: 1px solid #d4deea; color: #4c6078; font-size: 10.5px; text-align: left; vertical-align: top; }
+    .tabla th { color: #102a50; background: #edf4ff; }
+    .pie { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; padding-top: 7px; border-top: 1px solid #d4deea; color: #8190a3; font-size: 9px; }
+    .estado { display: inline-block; padding: 3px 7px; border-radius: 9px; color: #1f5d9e; background: #dceaff; font-size: 10px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <section class="pagina">
+    <div class="franja"></div>
+    <span class="marca">Almacén Pájaro Azul</span>
+    <div class="portada-caja">
+      <h1>Manual de usuario<br>Sistema de seguimiento</h1>
+      <p class="subtitulo">Registro de paquetes, preparación de envíos, recepciones y consulta de guías.</p>
+      <p class="fecha">Septiembre de 2026</p>
+    </div>
+    <h3>Ingreso al sistema</h3>
+    <ol>
+      <li>Abre el portal y presiona <b>Ingresar al sistema</b>.</li>
+      <li>Escribe el usuario y la contraseña asignados.</li>
+      <li>Presiona <b>Ingresar</b>. El menú mostrará las opciones habilitadas para tu cuenta.</li>
+    </ol>
+    <div class="nota"><p><b>Contraseña temporal:</b> al recibir una contraseña restablecida, cámbiala cuando el sistema lo solicite. No compartas tu cuenta.</p></div>
+    <footer class="pie"><span>Manual de usuario</span><span>1</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Operación diaria</span>
+    <h2>Menú y permisos</h2>
+    <table class="tabla">
+      <thead><tr><th>Perfil</th><th>Acciones</th></tr></thead>
+      <tbody>
+        <tr><td>Usuario</td><td>Registra sus paquetes, consulta sus movimientos, prepara envíos con sus paquetes y recibe cargas.</td></tr>
+        <tr><td>Supervisor</td><td>Realiza las tareas operativas y administra cuentas de usuario. Puede preparar envíos con paquetes de usuarios.</td></tr>
+        <tr><td>Administrador</td><td>Consulta todos los registros, administra usuarios y sucursales, y supervisa la operación completa.</td></tr>
+      </tbody>
+    </table>
+    <div class="pasos">
+      <div class="paso"><strong>Paquetes</strong><p>Crea la guía y registra los datos del contenido.</p></div>
+      <div class="paso"><strong>Envíos</strong><p>Agrupa una o varias guías para trasladarlas a otra sucursal.</p></div>
+      <div class="paso"><strong>Recepciones</strong><p>Confirma la llegada de paquetes o de un envío completo.</p></div>
+    </div>
+    <h3>Orden recomendado</h3>
+    <ol>
+      <li>Registrar el paquete.</li>
+      <li>Crear el envío y seleccionar la sucursal de destino.</li>
+      <li>Entregar la guía del envío a la sucursal receptora.</li>
+      <li>Registrar la recepción.</li>
+      <li>Consultar el estado en Seguimiento.</li>
+    </ol>
+    <footer class="pie"><span>Manual de usuario</span><span>2</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Paquetes</span>
+    <h2>Registrar un paquete</h2>
+    <ol>
+      <li>En el menú, abre <b>Paquetes</b>.</li>
+      <li>Completa remitente, teléfonos, destinatario, contenido y cantidad.</li>
+      <li>Presiona <b>Registrar paquete</b>.</li>
+      <li>Guarda la guía <b>PA-AÑO-NÚMERO</b> o imprime su código de barras.</li>
+    </ol>
+    <img class="captura" src="manual_usuario_recursos/paquete.png" alt="Pantalla de registro de paquetes">
+    <div class="nota"><p>Un paquete recién creado queda en estado <span class="estado">Registrado</span>. Mientras no pertenezca a un envío, su ruta aparece como “Sin envío”.</p></div>
+    <footer class="pie"><span>Manual de usuario</span><span>3</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Envíos</span>
+    <h2>Preparar un envío</h2>
+    <ol>
+      <li>Abre <b>Envíos</b> y selecciona la sucursal de destino.</li>
+      <li>Marca los paquetes disponibles o escribe cada guía en el buscador.</li>
+      <li>Revisa la carga antes de continuar.</li>
+      <li>Presiona <b>Registrar envío</b>.</li>
+    </ol>
+    <img class="captura compacta" src="manual_usuario_recursos/seleccion-paquetes.png" alt="Selección de paquetes para un envío">
+    <p>El sistema genera una guía <b>EN-AÑO-NÚMERO</b>. Los paquetes pasan a <span class="estado">En tránsito</span> y dejan de estar disponibles para otro envío.</p>
+    <footer class="pie"><span>Manual de usuario</span><span>4</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Recepciones</span>
+    <h2>Recibir paquetes o un envío completo</h2>
+    <div class="dos-columnas">
+      <div><h3>Por paquete</h3><ol><li>Abre Recepciones.</li><li>Mantén activa la pestaña Paquetes.</li><li>Escanea o escribe cada guía PA.</li><li>Presiona Registrar recepciones.</li></ol></div>
+      <div><h3>Por envío</h3><ol><li>Abre la pestaña Envíos.</li><li>Escanea o escribe la guía EN.</li><li>Comprueba la carga mostrada.</li><li>Presiona Registrar recepciones.</li></ol></div>
+    </div>
+    <img class="captura" src="manual_usuario_recursos/recepcion-envio-completo.png" alt="Recepción completa de un envío">
+    <p>El nombre del receptor se toma de la sesión y no puede modificarse. En una sucursal intermedia el paquete continúa en tránsito; en el destino final queda recibido.</p>
+    <footer class="pie"><span>Manual de usuario</span><span>5</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Seguimiento</span>
+    <h2>Consultar movimientos</h2>
+    <ol>
+      <li>Abre <b>Seguimiento</b>.</li>
+      <li>Elige <b>Paquetes</b> o <b>Envíos</b>.</li>
+      <li>Usa los filtros de usuario, sucursal, guía, fecha o estado.</li>
+      <li>Presiona la guía para abrir el detalle.</li>
+    </ol>
+    <img class="captura" src="manual_usuario_recursos/seguimiento.png" alt="Matriz de seguimiento">
+    <p>El detalle muestra el código de barras, la persona que tiene la carga, la ruta y el estado. Presiona el mapa para ampliarlo. La tecla <b>Esc</b> regresa al detalle y luego cierra la ventana.</p>
+    <footer class="pie"><span>Manual de usuario</span><span>6</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Seguimiento</span>
+    <h2>Revisar registros recibidos</h2>
+    <ol>
+      <li>Selecciona la pestaña Paquetes o Envíos.</li>
+      <li>Presiona <b>Recibidos</b>.</li>
+      <li>Filtra por fecha, estado o número de guía.</li>
+      <li>Abre la guía para consultar el detalle de la entrega.</li>
+    </ol>
+    <img class="captura" src="manual_usuario_recursos/seguimiento-recibidos.png" alt="Seguimiento de envíos recibidos">
+    <div class="nota"><p>La entrega queda cerrada cuando todos los paquetes del envío llegan a la sucursal de destino.</p></div>
+    <footer class="pie"><span>Manual de usuario</span><span>7</span></footer>
+  </section>
+
+  <section class="pagina">
+    <div class="franja"></div><span class="marca">Consulta rápida</span>
+    <h2>Estados y mensajes habituales</h2>
+    <table class="tabla">
+      <thead><tr><th>Estado o mensaje</th><th>Significado</th><th>Acción</th></tr></thead>
+      <tbody>
+        <tr><td>Registrado</td><td>El paquete tiene guía y todavía no pertenece a un envío.</td><td>Preparar un envío.</td></tr>
+        <tr><td>En tránsito</td><td>El paquete forma parte de un envío activo.</td><td>Registrar cada recepción durante el recorrido.</td></tr>
+        <tr><td>Recibido</td><td>El paquete llegó a la sucursal final.</td><td>Consultar el detalle si se necesita confirmación.</td></tr>
+        <tr><td>Guía no disponible</td><td>La guía no corresponde a la pestaña activa, ya fue recibida o no puede ser usada por esa cuenta.</td><td>Revisar la pestaña, la guía y la sesión.</td></tr>
+        <tr><td>Sesión vencida</td><td>La cuenta dejó de estar autenticada.</td><td>Volver al portal e iniciar sesión.</td></tr>
+      </tbody>
+    </table>
+    <h3>Antes de confirmar</h3>
+    <ul>
+      <li>Comprueba la guía y el destino.</li>
+      <li>Revisa la cantidad de paquetes incluidos.</li>
+      <li>No registres una recepción si la carga física no está presente.</li>
+      <li>Cierra la sesión al terminar el turno.</li>
+    </ul>
+    <footer class="pie"><span>Todos los derechos reservados © Almacén Pájaro Azul 2026.</span><span>8</span></footer>
+  </section>
+</body>
+</html>

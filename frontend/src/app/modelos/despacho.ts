@@ -1,9 +1,11 @@
 import type { Envio } from './envio';
 
 export interface Despacho {
+  numeroGuia: string;
+  cantidadPaquetes: number;
+  cantidadGuias: number;
   despachoId: number;
-  placa: string;
-  conductor: string;
+  enPosesion: string;
   puntoOrigenId: number;
   puntoOrigen: string;
   puntoDestinoId: number;
@@ -17,10 +19,9 @@ export interface Despacho {
 }
 
 export interface DatosDespacho {
-  placa: string;
-  conductor: string;
   puntoDestinoId: number;
   envioIds: number[];
 }
 
 export type PaqueteParaDespacho = Envio;
+export interface DespachoRecibido extends Despacho { fechaUltimaRecepcion: string; }

@@ -178,3 +178,11 @@ label {
     grid-template-columns: 1fr;
   }
 }
+.campo-busqueda input { box-sizing:border-box; min-width:0; }
+.entrada-guia { grid-template-columns:minmax(0,1fr) auto; }
+.registro-guia app-codigo-barras { margin-top:8px; }
+.lista article > div { min-width:0; overflow-wrap:anywhere; }
+.lista small { display:block; margin-top:6px; color:#61708a; }
+.lote div > span,.lote div > small { min-width:0; overflow-wrap:anywhere; }
+.mensaje { grid-column:1 / -1; }
+@media(max-width:600px) { .lote div { grid-template-columns:minmax(0,1fr) auto; } .lote div small { grid-column:1; } .lote div button { grid-column:2; grid-row:1 / 3; } }

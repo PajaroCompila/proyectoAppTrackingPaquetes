@@ -1,102 +1,131 @@
 import { Component, computed, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import type { Envio } from '../../modelos/envio';
-import {
-  Recepcion,
-  ServicioRecepciones,
-} from '../../servicios/recepciones.service';
+import { forkJoin, map } from 'rxjs';
+import { registroPaquete, registroDespacho, type RegistroOperacion, type TipoOperacion } from '../../modelos/operacion';
+import { type Recepcion, type RecepcionDespacho, ServicioRecepciones } from '../../servicios/recepciones.service';
 import { ServicioSesion } from '../../servicios/sesion.service';
+import { CodigoBarras } from '../codigo-barras/codigo-barras';
+import { PestanasOperacion } from '../pestanas-operacion/pestanas-operacion';
 
 @Component({
   selector: 'app-recepciones',
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe, CodigoBarras, PestanasOperacion],
   templateUrl: './recepciones.html',
   styleUrl: './recepciones.css',
 })
 export class Recepciones {
-  readonly envios = signal<Envio[]>([]);
-  readonly recepciones = signal<Recepcion[]>([]);
+  readonly tipo = signal<TipoOperacion>('paquetes');
+  readonly disponibles = signal<RegistroOperacion[]>([]);
+  readonly recepciones = signal<(Recepcion | RecepcionDespacho)[]>([]);
   readonly mensaje = signal('');
+  readonly errorCarga = signal('');
+  readonly cargando = signal(true);
   readonly guiaActiva = signal(false);
-  readonly enviosPorRecibir = signal<Envio[]>([]);
   readonly enviando = signal(false);
-  guiaEscrita = '';
+  readonly selecciones = signal<Record<TipoOperacion, RegistroOperacion[]>>({ paquetes: [], envios: [] });
+  readonly seleccionados = computed(() => this.selecciones()[this.tipo()]);
   readonly nombreUsuarioActual = computed(() => this.sesion.usuario()?.nombreCompleto ?? this.sesion.usuario()?.nombreUsuario ?? '');
+  guiaEscrita = '';
+  private versionCarga = 0;
 
-  enviosFiltrados(): Envio[] {
-    const texto = this.guiaEscrita.trim().toLowerCase();
-    return this.envios()
-      .filter((e) => !texto || e.numeroGuia.toLowerCase().includes(texto))
-      .slice(0, 8);
-  }
-  constructor(
-    private readonly servicio: ServicioRecepciones,
-    private readonly sesion: ServicioSesion,
-  ) {
-    this.cargarEnvios();
+  constructor(private readonly servicio: ServicioRecepciones, private readonly sesion: ServicioSesion) {
     this.cargar();
   }
 
-  cargarEnvios(): void {
-    this.servicio.enviosDisponibles().subscribe((lista) => this.envios.set(lista));
+  cambiarTipo(tipo: TipoOperacion): void {
+    if (this.enviando() || tipo === this.tipo()) return;
+    this.tipo.set(tipo);
+    this.guiaEscrita = '';
+    this.guiaActiva.set(false);
+    this.mensaje.set('');
+    this.cargar();
   }
 
   cargar(): void {
-    this.servicio.listar().subscribe((lista) => this.recepciones.set(lista));
+    const version = ++this.versionCarga;
+    this.cargando.set(true);
+    this.errorCarga.set('');
+    this.disponibles.set([]);
+    this.recepciones.set([]);
+    const disponibles = this.tipo() === 'paquetes'
+      ? this.servicio.enviosDisponibles().pipe(map(lista => lista.map(registroPaquete)))
+      : this.servicio.despachosDisponibles().pipe(map(lista => lista.map(registroDespacho)));
+    const recepciones = this.tipo() === 'paquetes'
+      ? this.servicio.listar().pipe(map(lista => lista as (Recepcion | RecepcionDespacho)[]))
+      : this.servicio.listarDespachos().pipe(map(lista => lista as (Recepcion | RecepcionDespacho)[]));
+    forkJoin({ disponibles, recepciones }).subscribe({
+      next: resultado => {
+        if (version !== this.versionCarga) return;
+        this.disponibles.set(resultado.disponibles);
+        this.recepciones.set(resultado.recepciones);
+        this.cargando.set(false);
+      },
+      error: () => {
+        if (version !== this.versionCarga) return;
+        this.cargando.set(false);
+        this.errorCarga.set('No fue posible cargar las recepciones.');
+      },
+    });
   }
-  escribirGuia(): void {
-    this.guiaActiva.set(true);
+
+  filtrados(): RegistroOperacion[] {
+    const texto = this.guiaEscrita.trim().toUpperCase();
+    return this.disponibles().filter(r => !texto || r.numeroGuia.includes(texto)).slice(0, 8);
   }
-  seleccionarEnvio(envio: Envio): void {
-    this.guiaEscrita = envio.numeroGuia;
+
+  seleccionar(registro: RegistroOperacion): void {
+    this.guiaEscrita = registro.numeroGuia;
     this.guiaActiva.set(false);
     this.agregarGuia();
   }
 
   agregarGuia(): void {
-    const guia = this.guiaEscrita.trim().toLowerCase();
-    const envio = this.envios().find((e) => e.numeroGuia.toLowerCase() === guia);
-    if (!envio) {
-      this.mensaje.set('Escribe o escanea una guía válida.');
+    const guia = this.guiaEscrita.trim().toUpperCase();
+    if (!guia) return;
+    const coincidencias = this.disponibles().filter(r => r.numeroGuia === guia || (/^\d{6}$/.test(guia) && r.numeroGuia.endsWith(guia)));
+    if (coincidencias.length !== 1) {
+      this.mensaje.set(coincidencias.length > 1 ? 'Hay varias coincidencias. Ingresa la guía completa.' : 'La guía no está disponible en esta pestaña.');
       return;
     }
-    if (this.enviosPorRecibir().some((e) => e.envioId === envio.envioId)) {
-      this.mensaje.set('La guía ya está agregada.');
-      this.guiaEscrita = '';
-      return;
+    const registro = coincidencias[0]!;
+    if (!this.seleccionados().some(r => r.id === registro.id)) {
+      this.selecciones.update(actual => ({ ...actual, [this.tipo()]: [...actual[this.tipo()], registro] }));
     }
-    this.enviosPorRecibir.update((lista) => [...lista, envio]);
     this.guiaEscrita = '';
+    this.guiaActiva.set(false);
     this.mensaje.set('');
   }
-  quitarEnvio(envioId: number): void {
-    this.enviosPorRecibir.update((lista) => lista.filter((e) => e.envioId !== envioId));
+
+  quitar(id: number): void {
+    this.selecciones.update(actual => ({ ...actual, [this.tipo()]: actual[this.tipo()].filter(r => r.id !== id) }));
   }
 
   guardar(): void {
-    if (!this.enviosPorRecibir().length) {
-      this.mensaje.set('Agrega al menos una guía.');
+    if (this.enviando() || this.cargando() || this.errorCarga()) return;
+    if (this.guiaEscrita.trim()) { this.agregarGuia(); if (this.guiaEscrita.trim()) return; }
+    if (!this.seleccionados().length || this.seleccionados().length > 100) {
+      this.mensaje.set('Agrega entre 1 y 100 guías.');
       return;
     }
     this.enviando.set(true);
-    this.servicio
-      .crearLote({
-        envioIds: this.enviosPorRecibir().map((e) => e.envioId),
-      })
-      .subscribe({
-        next: (resultados) => {
-          this.recepciones.update((lista) => [...resultados, ...lista]);
-          this.enviosPorRecibir.set([]);
-          this.enviando.set(false);
-          this.cargarEnvios();
-          this.mensaje.set(
-            `${resultados.length} ${resultados.length === 1 ? 'recepción registrada' : 'recepciones registradas'}.`,
-          );
-        },
-        error: () => {
-          this.enviando.set(false);
-          this.mensaje.set('No fue posible registrar las recepciones.');
-        },
-      });
+    this.mensaje.set('');
+    const tipo = this.tipo();
+    const ids = this.seleccionados().map(r => r.id);
+    const operacion = tipo === 'paquetes'
+      ? this.servicio.crearLote({ envioIds: ids }).pipe(map(lista => lista.length))
+      : this.servicio.crearLoteDespachos({ despachoIds: ids }).pipe(map(lista => lista.length));
+    operacion.subscribe({
+      next: cantidad => {
+        this.selecciones.update(actual => ({ ...actual, [tipo]: [] }));
+        this.enviando.set(false);
+        this.mensaje.set(`${cantidad} ${cantidad === 1 ? 'recepción registrada' : 'recepciones registradas'}.`);
+        this.cargar();
+      },
+      error: error => {
+        this.enviando.set(false);
+        this.mensaje.set(error.error?.mensaje || 'No fue posible registrar las recepciones.');
+      },
+    });
   }
 }

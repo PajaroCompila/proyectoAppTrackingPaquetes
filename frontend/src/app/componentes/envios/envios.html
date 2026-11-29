@@ -14,47 +14,6 @@
           <small>{{ envioEnEdicion()?.numeroGuia || 'Datos de la encomienda' }}</small>
         </div>
       </header>
-      <label class="campo-envio">
-        <span class="campo-etiqueta">Origen</span>
-        <p-select
-          formControlName="puntoOrigenId"
-          [options]="sucursales()"
-          optionValue="sucursalId"
-          optionLabel="nombre"
-          placeholder="Selecciona una sucursal"
-          styleClass="selector-sucursal"
-          panelStyleClass="selector-blur-panel"
-          appendTo="body"
-        >
-          <ng-template #selectedItem let-sucursal
-            >{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template
-          >
-          <ng-template #item let-sucursal
-            >{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template
-          >
-        </p-select>
-        @if (rolUsuario() !== 'administrador') { <small>Origen asignado según tu sucursal.</small> }
-      </label>
-      <label class="campo-envio">
-        <span class="campo-etiqueta">Destino</span>
-        <p-select
-          formControlName="puntoDestinoId"
-          [options]="sucursales()"
-          optionValue="sucursalId"
-          optionLabel="nombre"
-          placeholder="Selecciona una sucursal"
-          styleClass="selector-sucursal"
-          panelStyleClass="selector-blur-panel"
-          appendTo="body"
-        >
-          <ng-template #selectedItem let-sucursal
-            >{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template
-          >
-          <ng-template #item let-sucursal
-            >{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template
-          >
-        </p-select>
-      </label>
       <label class="campo-envio"
         ><span class="campo-etiqueta">Remitente</span
         ><input pInputText formControlName="nombreRemitente" placeholder="Nombre del remitente"
@@ -86,8 +45,8 @@
         @if (envioEnEdicion()) {
           <button class="boton-secundario" type="button" (click)="cancelarEdicion()">Cancelar</button>
         }
-        <button class="boton-registrar" type="submit">
-          <span>{{ envioEnEdicion() ? 'Guardar cambios' : 'Registrar paquete' }}</span>
+        <button class="boton-registrar" type="submit" [disabled]="guardando()">
+          <span>{{ guardando() ? 'Guardando...' : envioEnEdicion() ? 'Guardar cambios' : 'Registrar paquete' }}</span>
         </button>
       </div>
     </form>
@@ -107,16 +66,20 @@
         <div>
           <strong>{{ envio.numeroGuia }}</strong
           ><app-codigo-barras [valor]="envio.numeroGuia" />
-          ><span>{{ envio.puntoOrigen }} → {{ envio.puntoDestino }}</span
+          <span>{{ envio.descripcion }} · {{ envio.nombreUsuario }}</span
           ><small
             >{{ envio.nombreDestinatario }} · {{ envio.cantidadPaquetes }}
             {{ envio.cantidadPaquetes === 1 ? 'paquete' : 'paquetes' }} ·
             {{ envio.estadoActual }}</small
           >
         </div>
+        <small>En posesión de: {{ envio.enPosesion }}</small>
         <div class="envio-item-acciones">
-          <button type="button" (click)="editar(envio)">Editar</button>
-          <button class="eliminar" type="button" (click)="eliminar(envio)">Eliminar</button>
+          <button class="boton-imprimir" type="button" (click)="imprimirGuia(envio)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 18H4V9h16v9h-3M7 14h10v7H7z"/><path d="M16.5 11.5h.01"/></svg>Imprimir guía</button>
+          @if (puedeEditar(envio)) {
+            <button type="button" (click)="editar(envio)">Editar</button>
+            <button class="eliminar" type="button" (click)="eliminar(envio)">Eliminar</button>
+          }
         </div>
       </article>
     }

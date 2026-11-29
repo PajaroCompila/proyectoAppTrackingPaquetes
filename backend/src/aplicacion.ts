@@ -50,7 +50,7 @@ export function crearAplicacion(
   const controladorDespachos = repositorioDespachos
     ? new ControladorDespachos(repositorioDespachos)
     : null;
-  const requiereSesion = autenticar(sesion);
+  const requiereSesion = autenticar(sesion, usuarios);
 
   aplicacion.disable("x-powered-by");
   aplicacion.use(
@@ -103,6 +103,8 @@ export function crearAplicacion(
     aplicacion.patch("/api/envios/:envioId", requiereSesion, controladorEnvios.actualizar);
     aplicacion.delete("/api/envios/:envioId", requiereSesion, controladorEnvios.eliminar);
     aplicacion.get("/api/recepciones", requiereSesion, controladorEnvios.listarRecepciones);
+    aplicacion.get("/api/recepciones/despachos", requiereSesion, controladorEnvios.listarRecepcionesDespachos);
+    aplicacion.post("/api/recepciones/despachos/lote", requiereSesion, controladorEnvios.registrarRecepcionesDespachos);
     aplicacion.get("/api/recepciones/envios", requiereSesion, controladorEnvios.listarDisponiblesParaRecepcion);
     aplicacion.get("/api/seguimiento/recibidos", requiereSesion, controladorEnvios.listarRecibidos);
     aplicacion.get("/api/recepciones/usuarios", requiereSesion, controladorEnvios.usuariosActivos);
@@ -110,6 +112,9 @@ export function crearAplicacion(
     aplicacion.post("/api/recepciones/lote", requiereSesion, controladorEnvios.registrarRecepciones);
   }
   if (controladorDespachos) {
+    aplicacion.get("/api/despachos/guia/:numeroGuia", requiereSesion, controladorDespachos.consultar);
+    aplicacion.get("/api/seguimiento/despachos/recibidos", requiereSesion, controladorDespachos.listarRecibidos);
+    aplicacion.get("/api/recepciones/despachos/disponibles", requiereSesion, controladorDespachos.listarDisponiblesParaRecepcion);
     aplicacion.get("/api/despachos", requiereSesion, controladorDespachos.listar);
     aplicacion.get("/api/despachos/paquetes", requiereSesion, controladorDespachos.listarPaquetesDisponibles);
     aplicacion.post("/api/despachos", requiereSesion, controladorDespachos.crear);

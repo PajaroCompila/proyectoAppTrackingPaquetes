@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import type { Envio } from '../modelos/envio';
+import type { PaqueteConSeguimiento as Envio } from '../modelos/envio';
+import type { Despacho } from '../modelos/despacho';
+export interface RecepcionDespacho extends Omit<Recepcion, 'envioId'> { despachoId: number; cantidadPaquetes: number; }
 export interface UsuarioReceptor {
   usuarioId: number;
   nombreUsuario: string;
@@ -27,6 +29,15 @@ export class ServicioRecepciones {
   }
   enviosDisponibles() {
     return this.http.get<Envio[]>(`${this.url}/envios`, this.opciones);
+  }
+  listarDespachos() {
+    return this.http.get<RecepcionDespacho[]>(`${this.url}/despachos`, this.opciones);
+  }
+  despachosDisponibles() {
+    return this.http.get<Despacho[]>(`${this.url}/despachos/disponibles`, this.opciones);
+  }
+  crearLoteDespachos(datos: { despachoIds: number[] }) {
+    return this.http.post<RecepcionDespacho[]>(`${this.url}/despachos/lote`, datos, this.opciones);
   }
   crear(datos: { envioId: number }) {
     return this.http.post<Recepcion>(this.url, datos, this.opciones);

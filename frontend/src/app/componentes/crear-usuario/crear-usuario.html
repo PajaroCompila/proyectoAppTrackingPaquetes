@@ -154,13 +154,14 @@
   }
   @if (!mensajeExito()) {
     <div class="usuario-navegacion">
-      <p-button
-        [icon]="listaVisible() ? 'pi pi-user-plus' : 'pi pi-users'"
-        [ariaLabel]="listaVisible() ? 'Nuevo usuario' : 'Ver usuarios'"
-        [title]="listaVisible() ? 'Nuevo usuario' : 'Ver usuarios'"
-        rounded
-        (onClick)="cambiarVista()"
-      />
+      <button class="boton-navegacion" type="button" [attr.aria-label]="listaVisible() ? 'Nuevo usuario' : 'Ver usuarios'"
+        [title]="listaVisible() ? 'Nuevo usuario' : 'Ver usuarios'" (click)="cambiarVista()">
+        @if (listaVisible()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1.5A5.5 5.5 0 0 1 8.5 13h1A5.5 5.5 0 0 1 15 18.5V20M18 8v7M14.5 11.5h7"/></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h.5a5.5 5.5 0 0 1 5.5 5.5V20M14 15a4.5 4.5 0 0 1 7.5 3.3V20"/></svg>
+        }
+      </button>
     </div>
   }
 </section>

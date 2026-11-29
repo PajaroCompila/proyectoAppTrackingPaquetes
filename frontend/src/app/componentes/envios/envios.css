@@ -245,6 +245,8 @@
 }
 .envio-item-acciones {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 .envio-item-acciones button {
@@ -259,6 +261,20 @@
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
+}
+.envio-item-acciones .boton-imprimir {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.boton-imprimir svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .envio-item-acciones .eliminar {
   color: #9a3340;

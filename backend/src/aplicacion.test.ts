@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { crearAplicacion } from "./aplicacion.js";
 import type { Configuracion } from "./configuracion/entorno.js";
 import { RepositorioUsuariosMemoria } from "./pruebas/repositorioUsuariosMemoria.js";
+import { ServicioSesion } from "./servicios/sesion.servicio.js";
 
 const configuracion: Configuracion = {
   puerto: 3000,
@@ -22,6 +23,20 @@ const configuracion: Configuracion = {
 };
 
 describe("Protección del endpoint de usuarios", () => {
+  it('aplica cambios de rol e inactivacion a una sesion existente', async () => {
+    const repositorio = new RepositorioUsuariosMemoria();
+    const usuario = await repositorio.crear({ nombres: 'Prueba', apellidos: 'Sesion', nombreUsuario: 'prueba',
+      correoElectronico: 'prueba@example.invalid', rol: 'administrador', sucursalId: 1, contrasenaHash: 'no-utilizada' });
+    const sesion = new ServicioSesion(configuracion.tokenSecreto, '1h');
+    const token = sesion.crearToken({ usuarioId: usuario.usuarioId, nombreUsuario: usuario.nombreUsuario, rol: 'administrador', sucursalId: 1 });
+    const aplicacion = crearAplicacion(configuracion, repositorio);
+    const consultar = () => request(aplicacion).get('/api/usuarios').set('Cookie', `sesionTracking=${token}`);
+    expect((await consultar()).status).toBe(200);
+    usuario.rol = 'usuario';
+    expect((await consultar()).status).toBe(403);
+    usuario.activo = false;
+    expect((await consultar()).status).toBe(401);
+  });
   it("rechaza una solicitud sin token", async () => {
     const respuesta = await request(
       crearAplicacion(configuracion, new RepositorioUsuariosMemoria()),

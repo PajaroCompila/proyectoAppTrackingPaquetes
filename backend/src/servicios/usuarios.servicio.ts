@@ -35,7 +35,7 @@ export class ServicioUsuarios {
 
   async obtenerIdentidadActual(identidad: IdentidadAutenticada): Promise<IdentidadAutenticada> {
     const usuario = await this.repositorio.buscarPorNombreUsuario(identidad.nombreUsuario);
-    if (!usuario || !usuario.activo)
+    if (!usuario || !usuario.activo || usuario.usuarioId !== identidad.usuarioId)
       throw new ErrorAplicacion(401, "SESION_INVALIDA", "La sesión no es válida");
     return {
       usuarioId: usuario.usuarioId,

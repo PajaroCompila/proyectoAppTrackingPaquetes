@@ -1,76 +1,52 @@
-<section class="recepciones">
-  <span class="seccion-etiqueta">OPERACIÓN</span>
-  <h2>Recepciones</h2>
-  <p>Registra cada entrega del paquete.</p>
-  <form (ngSubmit)="guardar()">
-    <label class="campo-busqueda"
-      >Número de guía
-      <div class="entrada-guia">
-        <input
-          name="guia"
-          autocomplete="off"
-          placeholder="Escanea o escribe la guía"
-          [(ngModel)]="guiaEscrita"
-          (input)="escribirGuia()"
-          (focus)="guiaActiva.set(true)"
-          (blur)="guiaActiva.set(false)"
-          (keydown.enter)="$event.preventDefault(); agregarGuia()"
-        /><button type="button" (click)="agregarGuia()">Agregar</button>
-      </div>
-      @if (guiaActiva()) {
-        <div class="sugerencias">
-          @for (envio of enviosFiltrados(); track envio.envioId) {
-            <button
-              type="button"
-              (mousedown)="$event.preventDefault()"
-              (click)="seleccionarEnvio(envio)"
-            >
-              <strong>{{ envio.numeroGuia }}</strong
-              ><span>{{ envio.puntoOrigen }} — {{ envio.puntoDestino }}</span>
-            </button>
-          } @empty {
-            <p>No hay guías disponibles.</p>
-          }
+<section class="recepciones" aria-labelledby="titulo-recepciones">
+  <span class="seccion-etiqueta">OPERACIÓN</span><h2 id="titulo-recepciones">Recepciones</h2>
+  <app-pestanas-operacion base="recepciones" [valor]="tipo()" [deshabilitado]="enviando()" (cambiar)="cambiarTipo($event)" />
+  <div id="recepciones-contenido" role="tabpanel" [attr.aria-labelledby]="'recepciones-'+tipo()">
+    @if (errorCarga()) { <p role="alert">{{ errorCarga() }} <button type="button" (click)="cargar()" title="Volver a cargar" aria-label="Volver a cargar"><svg class="icono-accion" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M18.4 16.7A8 8 0 1 1 20 12"/></svg></button></p> }
+    <form (ngSubmit)="guardar()">
+      <label class="campo-busqueda">Número de guía
+        <div class="entrada-guia">
+          <input name="guia" autocomplete="off" placeholder="Escanea o escribe la guía" [(ngModel)]="guiaEscrita"
+            (input)="guiaActiva.set(true)" (focus)="guiaActiva.set(true)" (blur)="guiaActiva.set(false)"
+            (keydown.enter)="$event.preventDefault(); agregarGuia()" [disabled]="cargando() || enviando() || !!errorCarga()" />
+          <button type="button" (click)="agregarGuia()" [disabled]="cargando() || enviando()">Agregar</button>
         </div>
-      }
-    </label>
-    <label class="campo-busqueda"
-      >Usuario que recibe
-      <input
-        name="usuario"
-        [value]="nombreUsuarioActual()"
-        readonly
-        aria-readonly="true"
-      />
-    </label>
-    @if (enviosPorRecibir().length) {
-      <section class="lote">
-        <header>
-          <strong>Guías por recibir</strong><span>{{ enviosPorRecibir().length }}</span>
-        </header>
-        @for (envio of enviosPorRecibir(); track envio.envioId) {
-          <div>
-            <span>{{ envio.numeroGuia }}</span
-            ><small>{{ envio.puntoDestino }}</small
-            ><button type="button" (click)="quitarEnvio(envio.envioId)">Quitar</button>
+        @if (guiaActiva() && !cargando()) {
+          <div class="sugerencias">
+            @for (registro of filtrados(); track registro.id) {
+              <button type="button" (mousedown)="$event.preventDefault()" (click)="seleccionar(registro)">
+                <strong>{{ registro.numeroGuia }}</strong>
+                <span>{{ registro.puntoOrigen || 'Sin envío' }} → {{ registro.puntoDestino || 'Sin envío' }}</span>
+                <small>En posesión de: {{ registro.enPosesion }}</small>
+              </button>
+            } @empty { <p>No hay guías disponibles.</p> }
           </div>
         }
-      </section>
-    }
-    <button class="registrar" type="submit" [disabled]="enviando()">
-      {{ enviando() ? 'Guardando...' : 'Registrar recepciones' }}
-    </button>
-  </form>
-  @if (mensaje()) {
-    <p class="mensaje">{{ mensaje() }}</p>
-  }
-  <div class="lista">
-    @for (recepcion of recepciones(); track recepcion.recepcionId) {
-      <article>
-        <strong>{{ recepcion.numeroGuia }}</strong
-        ><span>{{ recepcion.nombreUsuario }}</span
-        ><b>{{ recepcion.entregaFinal ? 'Recibido' : 'En tránsito' }}</b>
-      </article>
-    }
+      </label>
+      <label class="campo-busqueda">Usuario que recibe<input name="usuario" [value]="nombreUsuarioActual()" readonly aria-readonly="true" /></label>
+      @if (seleccionados().length) {
+        <section class="lote">
+          <header><strong>Guías por recibir</strong><span>{{ seleccionados().length }}</span></header>
+          @for (registro of seleccionados(); track registro.id) {
+            <div><span>{{ registro.numeroGuia }}</span><small>{{ registro.puntoDestino }}</small>
+              <button type="button" (click)="quitar(registro.id)" [disabled]="enviando()">Quitar</button></div>
+          }
+        </section>
+      }
+      @if (mensaje()) { <p class="mensaje" role="status">{{ mensaje() }}</p> }
+      <button class="registrar" type="submit" [disabled]="enviando() || cargando() || !!errorCarga()">{{ enviando() ? 'Guardando...' : 'Registrar recepciones' }}</button>
+    </form>
+    <h3>Recepciones de {{ tipo() }}</h3>
+    @if (cargando()) { <p>Cargando recepciones...</p> }
+    @else if (!errorCarga() && recepciones().length === 0) { <p>No hay recepciones registradas.</p> }
+    <div class="lista">
+      @for (recepcion of recepciones(); track recepcion.recepcionId) {
+        <article>
+          <div class="registro-guia"><strong>{{ recepcion.numeroGuia }}</strong><app-codigo-barras [valor]="recepcion.numeroGuia" /></div>
+          <div><span>{{ recepcion.nombreUsuario }}</span><small>{{ recepcion.fechaRecepcion | date:'dd/MM/yyyy, h:mm a' }}</small></div>
+          <b>{{ recepcion.entregaFinal ? 'Destino final' : 'Recepción intermedia' }}</b>
+        </article>
+      }
+    </div>
   </div>
 </section>

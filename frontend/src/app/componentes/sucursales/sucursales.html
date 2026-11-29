@@ -87,13 +87,14 @@
 
   @if (puedeEditar()) {
     <div class="sucursal-navegacion">
-      <p-button
-        [icon]="listaVisible() ? 'pi pi-plus' : 'pi pi-building'"
-        [ariaLabel]="listaVisible() ? 'Nuevo destino' : 'Ver destinos'"
-        [title]="listaVisible() ? 'Nuevo destino' : 'Ver destinos'"
-        rounded
-        (onClick)="cambiarVista()"
-      />
+      <button class="boton-navegacion" type="button" [attr.aria-label]="listaVisible() ? 'Nuevo destino' : 'Ver destinos'"
+        [title]="listaVisible() ? 'Nuevo destino' : 'Ver destinos'" (click)="cambiarVista()">
+        @if (listaVisible()) {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-4.8 7-11a7 7 0 1 0-14 0c0 6.2 7 11 7 11Z"/><path d="M12 7v6M9 10h6"/></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V6l8-3 8 3v15M2 21h20M8 8h2M14 8h2M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>
+        }
+      </button>
     </div>
   }
 </section>

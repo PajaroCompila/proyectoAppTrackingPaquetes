@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import type { DatosDespacho, Despacho, PaqueteParaDespacho } from '../modelos/despacho';
+import type { DatosDespacho, Despacho, DespachoRecibido, PaqueteParaDespacho } from '../modelos/despacho';
 
 @Injectable({ providedIn: 'root' })
 export class ServicioDespachos {
@@ -15,6 +15,14 @@ export class ServicioDespachos {
 
   listarPaquetesDisponibles() {
     return this.http.get<PaqueteParaDespacho[]>(`${this.url}/paquetes`, this.opciones);
+  }
+
+  consultar(numeroGuia: string) {
+    return this.http.get<Despacho>(`${this.url}/guia/${encodeURIComponent(numeroGuia)}`, this.opciones);
+  }
+
+  listarRecibidos() {
+    return this.http.get<DespachoRecibido[]>('http://localhost:3000/api/seguimiento/despachos/recibidos', this.opciones);
   }
 
   crear(datos: DatosDespacho) {

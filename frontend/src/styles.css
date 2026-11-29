@@ -121,3 +121,62 @@ button:focus-visible,
     transform: none !important;
   }
 }
+
+app-envios,
+app-despachos,
+app-recepciones,
+app-seguimiento-envios,
+app-sucursales,
+app-crear-usuario,
+app-dashboard-administrativo {
+  display: block;
+  width: 100%;
+}
+
+.seccion-etiqueta {
+  display: block;
+  min-height: 16px;
+  line-height: 16px;
+}
+
+.icono-accion {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+label,
+th,
+td,
+button {
+  line-height: 1.35;
+}
+
+form > label,
+.campo-envio,
+.campo-busqueda {
+  min-width: 0;
+}
+
+input,
+select,
+.p-select,
+.p-inputtext {
+  min-height: 46px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th,
+td {
+  vertical-align: middle;
+}

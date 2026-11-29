@@ -4,12 +4,10 @@ export type EstadoEnvio = 'registrado' | 'en_transito' | 'recibido' | 'cancelado
 export interface Envio {
   envioId: number;
   numeroGuia: string;
-  puntoOrigenId: number;
-  puntoOrigen: string;
-  puntoDestinoId: number;
-  puntoDestino: string;
   usuarioQueRegistraId: number;
   nombreUsuario: string;
+  usuarioEnPosesionId: number;
+  enPosesion: string;
   nombreRemitente: string;
   telefonoRemitente: string;
   nombreDestinatario: string;
@@ -19,14 +17,18 @@ export interface Envio {
   estadoActual: EstadoEnvio;
   fechaCreacion: string;
 }
-export interface EnvioRecibido extends Envio { fechaRecepcion: string; entregaFinal: boolean; }
+export interface PaqueteConSeguimiento extends Envio {
+  puntoOrigen: string | null;
+  puntoDestino: string | null;
+}
+export interface EnvioRecibido extends PaqueteConSeguimiento { recepcionId: number; fechaRecepcion: string; entregaFinal: boolean; }
 export type DatosEnvio = Omit<
   Envio,
-  'envioId' | 'numeroGuia' | 'usuarioQueRegistraId' | 'nombreUsuario' | 'puntoOrigen' | 'puntoDestino' | 'estadoActual' | 'fechaCreacion'
+  'envioId' | 'numeroGuia' | 'usuarioQueRegistraId' | 'usuarioEnPosesionId' | 'enPosesion' | 'nombreUsuario' | 'estadoActual' | 'fechaCreacion'
 >;
 export type ActualizacionEnvio = DatosEnvio & { estadoActual: EstadoEnvio };
 export type SeguimientoEnvio = Pick<
-  Envio,
-  'numeroGuia' | 'puntoOrigen' | 'puntoDestino' | 'descripcion' | 'cantidadPaquetes' | 'estadoActual' | 'fechaCreacion'
+  PaqueteConSeguimiento,
+  'enPosesion' | 'numeroGuia' | 'puntoOrigen' | 'puntoDestino' | 'descripcion' | 'cantidadPaquetes' | 'estadoActual' | 'fechaCreacion'
 >;
 export type SucursalEnvio = Pick<Sucursal, 'sucursalId' | 'nombre' | 'codigo'>;

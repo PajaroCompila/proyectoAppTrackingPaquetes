@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { ServicioEnvios } from "../servicios/envios.servicio.js";
-import { actualizacionEnvioEsquema, datosEnvioEsquema, recepcionEnvioEsquema, recepcionLoteEsquema } from "../validaciones/envio.validacion.js";
+import { actualizacionEnvioEsquema, datosEnvioEsquema, recepcionEnvioEsquema, recepcionLoteEsquema, recepcionDespachosEsquema } from "../validaciones/envio.validacion.js";
 
 export class ControladorEnvios {
   constructor(private readonly envios: ServicioEnvios) {}
@@ -31,8 +31,13 @@ export class ControladorEnvios {
     await this.envios.eliminar(solicitud.identidad!, envioId);
     respuesta.status(204).end();
   };
+  listarRecepcionesDespachos = async (_s: Request, r: Response) => { r.json(await this.envios.listarRecepcionesDespachos()); };
+  registrarRecepcionesDespachos = async (s: Request, r: Response) => {
+    const datos = recepcionDespachosEsquema.parse(s.body);
+    r.status(201).json(await this.envios.registrarRecepcionesDespachos(datos.despachoIds, s.identidad!.usuarioId));
+  };
   listarRecepciones = async (_s:Request,r:Response) => { r.json(await this.envios.listarRecepciones()); };
-  listarDisponiblesParaRecepcion = async (_s:Request,r:Response) => { r.json(await this.envios.listarDisponiblesParaRecepcion()); };
+  listarDisponiblesParaRecepcion = async (s:Request,r:Response) => { r.json(await this.envios.listarDisponiblesParaRecepcion(s.identidad!.usuarioId)); };
   listarRecibidos = async (s:Request,r:Response) => { r.json(await this.envios.listarRecibidos(s.identidad!.usuarioId)); };
   usuariosActivos = async (_s:Request,r:Response) => { r.json(await this.envios.usuariosActivos()); };
   registrarRecepcion = async (s:Request,r:Response) => { const datos=recepcionEnvioEsquema.parse(s.body); r.status(201).json(await this.envios.registrarRecepcion({ ...datos, usuarioRecibeId: s.identidad!.usuarioId })); };

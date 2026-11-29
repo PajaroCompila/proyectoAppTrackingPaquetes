@@ -5,46 +5,63 @@
     <p>Despacho de paquetes entre sucursales.</p>
   </header>
 
+  @if (errorCarga()) {
+    <div role="alert" class="mensaje">
+      {{ errorCarga() }}
+      <button type="button" (click)="cargar()" title="Volver a cargar" aria-label="Volver a cargar"><svg class="icono-accion" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M18.4 16.7A8 8 0 1 1 20 12"/></svg></button>
+    </div>
+  }
+
   <form class="despacho-formulario" [formGroup]="formulario" (ngSubmit)="guardar()">
     <header class="formulario-cabecera">
       <h3>Nuevo envío</h3>
-      <small>Datos del vehículo y la carga</small>
+      <small>Datos del envío y sus paquetes</small>
     </header>
     <label class="campo-despacho"><span>Origen</span><input [value]="origen()?.nombre || 'Sucursal asignada'" readonly /></label>
     <label class="campo-despacho"><span>Destino</span>
-      <p-select formControlName="puntoDestinoId" [options]="sucursales()" optionValue="sucursalId" optionLabel="nombre" placeholder="Selecciona un destino" styleClass="selector-destino" panelStyleClass="selector-blur-panel" appendTo="body">
+      <p-select formControlName="puntoDestinoId" [options]="destinos()" optionValue="sucursalId" optionLabel="nombre" placeholder="Selecciona un destino" styleClass="selector-destino" panelStyleClass="selector-blur-panel" appendTo="body">
         <ng-template #selectedItem let-sucursal>{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template>
         <ng-template #item let-sucursal>{{ sucursal.codigo }} · {{ sucursal.nombre }}</ng-template>
       </p-select>
     </label>
-    <label class="campo-despacho"><span>Placa del vehículo</span><input formControlName="placa" maxlength="15" placeholder="Ej. HAA 1234" /></label>
-    <label class="campo-despacho"><span>Conductor</span><input formControlName="conductor" placeholder="Nombre del conductor" /></label>
+    <div class="campo-despacho"><span>En posesión de</span><output class="posesion-actual">{{ nombreUsuario() }}</output></div>
     <div class="campo-guia">
       <label class="campo-despacho"><span>Número de guía</span><input formControlName="numeroGuia" list="guias-disponibles" placeholder="Escanea o escribe la guía" (keydown.enter)="$event.preventDefault(); agregarGuia()" /></label>
       <datalist id="guias-disponibles">
-        @for (paquete of paquetesDisponibles(); track paquete.envioId) { <option [value]="paquete.numeroGuia">{{ paquete.puntoDestino }}</option> }
+        @for (paquete of paquetesDisponibles(); track paquete.envioId) { <option [value]="paquete.numeroGuia">{{ paquete.descripcion }}</option> }
       </datalist>
       <button type="button" (click)="agregarGuia()">Agregar</button>
     </div>
     <div class="carga">
-      <strong>Paquetes cargados</strong>
-      @if (paquetesSeleccionados().length === 0) { <span class="carga-vacia">No hay guías agregadas.</span> }
-      @for (paquete of paquetesSeleccionados(); track paquete.envioId) {
-        <div><span><b>{{ paquete.numeroGuia }}</b><small>{{ paquete.nombreDestinatario }}</small></span><button type="button" (click)="quitarPaquete(paquete.envioId)">Quitar</button></div>
+      <strong>Paquetes disponibles</strong>
+      @if (cargando()) { <span class="carga-vacia">Cargando paquetes...</span> }
+      @else if (!errorCarga() && paquetesDisponibles().length === 0) { <span class="carga-vacia">No hay paquetes pendientes de envío disponibles para tu cuenta.</span> }
+      @for (paquete of paquetesDisponibles(); track paquete.envioId) {
+        <label class="paquete-disponible">
+          <input type="checkbox" [checked]="estaSeleccionado(paquete.envioId)" (change)="alternarPaquete(paquete)" />
+          <span><b>{{ paquete.numeroGuia }}</b><small>{{ paquete.descripcion }} · {{ paquete.cantidadPaquetes }} · {{ paquete.nombreDestinatario }}</small><small>Registrado por {{ paquete.nombreUsuario }}</small></span>
+        </label>
       }
     </div>
-    <div class="acciones"><button type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Registrar envío' }}</button></div>
+    <div class="carga">
+      <strong>Paquetes del envío ({{ paquetesSeleccionados().length }})</strong>
+      @if (paquetesSeleccionados().length === 0) { <span class="carga-vacia">No hay guías agregadas.</span> }
+      @for (paquete of paquetesSeleccionados(); track paquete.envioId) {
+        <div><span><b>{{ paquete.numeroGuia }}</b><small>{{ paquete.descripcion }} · {{ paquete.cantidadPaquetes }} · {{ paquete.nombreDestinatario }}</small></span><button type="button" (click)="quitarPaquete(paquete.envioId)">Quitar</button></div>
+      }
+    </div>
+    @if (mensaje()) { <p class="mensaje" role="status" aria-live="polite">{{ mensaje() }}</p> }
+    <div class="acciones"><button type="submit" [disabled]="guardando() || cargando() || !!errorCarga()">{{ guardando() ? 'Guardando...' : 'Registrar envío' }}</button></div>
   </form>
 
-  @if (mensaje()) { <p class="mensaje" role="status">{{ mensaje() }}</p> }
 
   <section class="lista-despachos">
     <h3>Envíos registrados</h3>
-    @if (despachos().length === 0) { <p>No hay envíos registrados.</p> }
+    @if (!cargando() && !errorCarga() && despachos().length === 0) { <p>No hay envíos registrados.</p> }
     @for (despacho of despachos(); track despacho.despachoId) {
       <article>
-        <div class="despacho-ruta"><strong>{{ despacho.placa }}</strong><span>{{ despacho.puntoOrigen }} → {{ despacho.puntoDestino }}</span><small>{{ despacho.guias }}</small></div>
-        <div class="despacho-datos"><span>{{ despacho.conductor }}</span><small>{{ despacho.fechaSalida | date: 'dd/MM/yyyy, h:mm a' }}</small><b>{{ despacho.estado === 'recibido' ? 'Recibido' : 'Despachado' }}</b></div>
+        <div class="despacho-ruta"><strong>{{ despacho.numeroGuia }}</strong><app-codigo-barras [valor]="despacho.numeroGuia" /><span>{{ despacho.puntoOrigen }} → {{ despacho.puntoDestino }}</span><small>{{ despacho.guias }}</small></div>
+        <div class="despacho-datos"><span>En posesión de: {{ despacho.enPosesion }}</span><small>{{ despacho.fechaSalida | date: 'dd/MM/yyyy, h:mm a' }}</small><b>{{ despacho.estado === 'recibido' ? 'Recibido' : 'Despachado' }}</b></div>
       </article>
     }
   </section>

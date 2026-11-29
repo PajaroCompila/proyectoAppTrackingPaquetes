@@ -13,6 +13,8 @@ import { SeguimientoEnvios } from './componentes/seguimiento-envios/seguimiento-
 import { CodigoBarras } from './componentes/codigo-barras/codigo-barras';
 import { DashboardAdministrativo } from './componentes/dashboard-administrativo/dashboard-administrativo';
 import { ServicioSesion } from './servicios/sesion.service';
+import { map } from 'rxjs';
+import { ServicioDespachos } from './servicios/despachos.service';
 import { ServicioEnvios } from './servicios/envios.service';
 import type { SeguimientoEnvio } from './modelos/envio';
 
@@ -66,6 +68,7 @@ export class Aplicacion {
   protected readonly mapaAmpliado = signal(false);
   protected readonly consultaPendiente = signal(false);
 
+  private readonly servicioDespachos = inject(ServicioDespachos);
   private readonly servicioEnvios = inject(ServicioEnvios);
 
   constructor() {
@@ -130,7 +133,15 @@ export class Aplicacion {
     this.buscandoGuia.set(true);
     this.mensajeConsulta.set('');
     this.envioConsultado.set(null);
-    this.servicioEnvios.consultar(this.numeroGuia).subscribe({
+    const consulta = this.numeroGuia.toUpperCase().startsWith('EN-')
+      ? this.servicioDespachos.consultar(this.numeroGuia).pipe(map((envio) => ({
+          numeroGuia: envio.numeroGuia, puntoOrigen: envio.puntoOrigen, puntoDestino: envio.puntoDestino,
+          enPosesion: envio.enPosesion, descripcion: envio.guias, cantidadPaquetes: envio.cantidadPaquetes,
+          estadoActual: envio.estado === 'recibido' ? 'recibido' as const : 'en_transito' as const,
+          fechaCreacion: envio.fechaSalida,
+        })))
+      : this.servicioEnvios.consultar(this.numeroGuia);
+    consulta.subscribe({
       next: (envio) => {
         this.envioConsultado.set(envio);
         this.buscandoGuia.set(false);
@@ -186,16 +197,12 @@ export class Aplicacion {
   }
 
   protected abrirSeguimiento(): void {
-    this.crearUsuarioVisible.set(false);
-    this.sucursalesVisible.set(false);
-    this.enviosVisible.set(false);
-    this.despachosVisible.set(false);
-    this.recepcionesVisible.set(false);
+    this.abrirInicio();
     this.seguimientoVisible.set(true);
-    this.cerrarMenu();
   }
 
   protected volverAlInicio(): void {
+    this.abrirInicio();
     this.consultaPendiente.set(false);
     this.menuAbierto.set(false);
     this.crearUsuarioVisible.set(false);
@@ -208,12 +215,8 @@ export class Aplicacion {
 
   protected abrirCrearUsuario(): void {
     if (this.puedeCrearUsuarios()) {
+      this.abrirInicio();
       this.crearUsuarioVisible.set(true);
-      this.sucursalesVisible.set(false);
-      this.enviosVisible.set(false);
-      this.despachosVisible.set(false);
-      this.seguimientoVisible.set(false);
-      this.cerrarMenu();
     }
   }
 
@@ -229,6 +232,7 @@ export class Aplicacion {
     }
     this.sesion.cerrar().subscribe({
       next: () => {
+        this.abrirInicio();
         this.crearUsuarioVisible.set(false);
         this.sucursalesVisible.set(false);
         this.enviosVisible.set(false);
@@ -240,33 +244,22 @@ export class Aplicacion {
   }
 
   protected abrirSucursales(): void {
-    this.crearUsuarioVisible.set(false);
+    this.abrirInicio();
     this.sucursalesVisible.set(true);
-    this.enviosVisible.set(false);
-    this.despachosVisible.set(false);
-    this.seguimientoVisible.set(false);
-    this.cerrarMenu();
   }
 
   protected abrirPaquetes(): void {
-    this.crearUsuarioVisible.set(false);
-    this.sucursalesVisible.set(false);
+    this.abrirInicio();
     this.enviosVisible.set(true);
-    this.despachosVisible.set(false);
-    this.recepcionesVisible.set(false);
-    this.seguimientoVisible.set(false);
-    this.cerrarMenu();
   }
 
   protected abrirDespachos(): void {
-    this.crearUsuarioVisible.set(false);
-    this.sucursalesVisible.set(false);
-    this.enviosVisible.set(false);
+    this.abrirInicio();
     this.despachosVisible.set(true);
-    this.recepcionesVisible.set(false);
-    this.seguimientoVisible.set(false);
-    this.cerrarMenu();
   }
 
-  protected abrirRecepciones(): void { this.crearUsuarioVisible.set(false);this.sucursalesVisible.set(false);this.enviosVisible.set(false);this.despachosVisible.set(false);this.seguimientoVisible.set(false);this.recepcionesVisible.set(true);this.cerrarMenu(); }
+  protected abrirRecepciones(): void {
+    this.abrirInicio();
+    this.recepcionesVisible.set(true);
+  }
 }
