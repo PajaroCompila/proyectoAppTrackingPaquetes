@@ -5,4 +5,5 @@ export interface IdentidadAutenticada {
   rol: Rol;
   sucursalId: number;
   nombreCompleto?: string;
+  debeCambiarContrasena?: boolean;
 }

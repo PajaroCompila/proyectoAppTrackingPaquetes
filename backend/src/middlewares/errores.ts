@@ -1,6 +1,16 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
 import { ErrorAplicacion } from "../utilidades/errorAplicacion.js";
+
+interface ErrorConTipo {
+  type?: string;
+  number?: number;
+  originalError?: { info?: { number?: number } };
+}
+
+const numeroErrorSql = (error: ErrorConTipo): number | undefined =>
+  error.number ?? error.originalError?.info?.number;
+
 export const manejarErrores: ErrorRequestHandler = (
   error: unknown,
   _solicitud,
@@ -20,6 +30,19 @@ export const manejarErrores: ErrorRequestHandler = (
     respuesta
       .status(error.estado)
       .json({ codigo: error.codigo, mensaje: error.message });
+    return;
+  }
+  const errorConTipo = (error ?? {}) as ErrorConTipo;
+  if (errorConTipo.type === "entity.parse.failed") {
+    respuesta.status(400).json({ codigo: "JSON_INVALIDO", mensaje: "El cuerpo de la solicitud no es un JSON válido" });
+    return;
+  }
+  if (errorConTipo.type === "entity.too.large") {
+    respuesta.status(413).json({ codigo: "SOLICITUD_DEMASIADO_GRANDE", mensaje: "La solicitud excede el tamaño permitido" });
+    return;
+  }
+  if (numeroErrorSql(errorConTipo) === 50010) {
+    respuesta.status(409).json({ codigo: "ULTIMO_ADMINISTRADOR", mensaje: "Debe existir al menos un administrador activo" });
     return;
   }
   respuesta

@@ -30,6 +30,12 @@
       <label class="campo-sucursal"
         >Teléfono<input pInputText formControlName="telefono" placeholder="Número de teléfono"
       /></label>
+      @if (editando()) {
+        <label class="campo-sucursal campo-estado-sucursal">
+          <input type="checkbox" formControlName="activo" />
+          Sucursal activa
+        </label>
+      }
       @if (mensaje()) {
         <p class="mensaje-formulario" role="alert">{{ mensaje() }}</p>
       }
@@ -57,6 +63,7 @@
                 <th>Departamento</th>
                 <th>Ciudad</th>
                 <th>Teléfono</th>
+                <th>Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -76,6 +83,7 @@
                   <td>{{ sucursal.departamento }}</td>
                   <td>{{ sucursal.ciudad }}</td>
                   <td>{{ sucursal.telefono }}</td>
+                  <td>{{ sucursal.activo ? 'Activa' : 'Inactiva' }}</td>
                 </tr>
               }
             </tbody>

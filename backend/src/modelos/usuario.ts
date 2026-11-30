@@ -6,6 +6,8 @@ export interface IdentidadAutenticada {
   rol: Rol;
   sucursalId: number;
   nombreCompleto?: string;
+  versionSesion?: number;
+  debeCambiarContrasena?: boolean;
 }
 export interface UsuarioGuardado extends IdentidadAutenticada {
   sucursalId: number;
@@ -16,6 +18,7 @@ export interface UsuarioGuardado extends IdentidadAutenticada {
   activo: boolean;
   contrasenaHash: string;
   debeCambiarContrasena: boolean;
+  versionSesion: number;
   fechaCreacion: Date;
 }
 export interface UsuarioPublico extends IdentidadAutenticada {
@@ -53,6 +56,20 @@ export interface ActualizacionUsuario extends RegistroUsuario {
 export interface CambiosUsuario extends RegistroUsuario {
   activo: boolean;
   contrasenaHash?: string;
+}
+
+export interface RegistroAuditoria {
+  usuarioActorId: number;
+  accion: string;
+  entidad: "usuario" | "sucursal";
+  entidadId?: number;
+  detalle: string;
+}
+
+export interface AuditoriaGuardada extends Required<RegistroAuditoria> {
+  auditoriaId: number;
+  nombreUsuarioActor: string;
+  fechaAccion: Date;
 }
 
 export interface Sucursal {

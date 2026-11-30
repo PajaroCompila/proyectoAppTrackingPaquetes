@@ -16,14 +16,14 @@ export class ControladorSucursales {
 
   crear = async (solicitud: Request, respuesta: Response): Promise<void> => {
     this.exigirAdministrador(solicitud);
-    respuesta.status(201).json(await this.sucursales.crear(datosSucursalEsquema.parse(solicitud.body)));
+    respuesta.status(201).json(await this.sucursales.crear(solicitud.identidad!, datosSucursalEsquema.parse(solicitud.body)));
   };
 
   actualizar = async (solicitud: Request, respuesta: Response): Promise<void> => {
     this.exigirAdministrador(solicitud);
     const sucursalId = Number(solicitud.params.sucursalId);
     if (!Number.isInteger(sucursalId) || sucursalId < 1) throw new ErrorAplicacion(400, "SUCURSAL_INVALIDA", "El identificador no es válido");
-    respuesta.json(await this.sucursales.actualizar(sucursalId, datosSucursalEsquema.parse(solicitud.body)));
+    respuesta.json(await this.sucursales.actualizar(solicitud.identidad!, sucursalId, datosSucursalEsquema.parse(solicitud.body)));
   };
 
   private exigirAdministrador(solicitud: Request): void {

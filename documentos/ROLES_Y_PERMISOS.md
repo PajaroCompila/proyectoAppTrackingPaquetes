@@ -43,6 +43,21 @@ Estas reglas son obligatorias en todas las pantallas, menús, rutas y operacione
 - Las gestiones conservan la referencia del usuario que las creó aunque su cuenta sea desactivada.
 - Los permisos se validan obligatoriamente en el backend. La visibilidad de botones en Angular es solo una medida de experiencia de usuario.
 
+## Sesiones y contraseñas
+
+- Las contraseñas temporales se generan aleatoriamente para cada cuenta y solo se muestran una vez a quien la crea o restablece.
+- Con una contraseña temporal solo se puede consultar la sesión, cerrarla o cambiar la contraseña; el resto de operaciones responde `CAMBIO_CONTRASENA_REQUERIDO`.
+- Cualquier cuenta puede cambiar su contraseña indicando la actual. La nueva debe tener al menos 10 caracteres, letras y números, y no contener el nombre de usuario.
+- Cerrar sesión, cambiar o restablecer la contraseña, cambiar el rol o desactivar la cuenta invalida los tokens emitidos anteriormente.
+- Tras 5 intentos fallidos de una cuenta desde la misma dirección (o 50 desde una dirección) el inicio de sesión se bloquea 15 minutos.
+
+## Recepción final y anulación
+
+- La recepción final de un paquete solo la registra un supervisor o administrador de la sucursal de destino del envío. La recepción de un usuario operativo es un traspaso de custodia.
+- Un paquete con historial no se elimina físicamente: se anula con motivo. Pueden anularlo su creador mientras lo tiene en posesión, un supervisor (paquetes de usuarios operativos o propios) o un administrador, nunca dentro de un envío activo.
+- Las acciones administrativas sobre usuarios y sucursales se registran en `dbo.AuditoriaAdministrativa` y se consultan como administrador en `GET /api/auditoria`.
+- Una sucursal no se desactiva mientras tenga usuarios activos o envíos abiertos.
+
 ## Aplicación en las pantallas
 
 - Cada pantalla debe mostrar únicamente acciones permitidas para el rol autenticado.

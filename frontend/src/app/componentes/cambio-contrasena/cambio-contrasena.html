@@ -1,0 +1,48 @@
+<main class="acceso">
+  <button
+    class="fondo-acceso"
+    type="button"
+    [attr.aria-label]="obligatorio() ? 'Cambio de contraseña requerido' : 'Cerrar cambio de contraseña'"
+    [disabled]="obligatorio()"
+    (click)="cerrar()"
+  ></button>
+  <section role="dialog" aria-modal="true" aria-labelledby="titulo-cambio-contrasena">
+    <button class="cerrar" type="button" (click)="cerrar()">{{ obligatorio() ? 'Cerrar sesión' : 'Cerrar' }}</button>
+    <span class="icono" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+      </svg>
+    </span>
+    <p>SEGURIDAD DE LA CUENTA</p>
+    <h1 id="titulo-cambio-contrasena">Cambiar contraseña</h1>
+    <p class="descripcion">
+      @if (obligatorio()) {
+        Tu contraseña es temporal. Debes reemplazarla antes de continuar.
+      } @else {
+        Ingresa tu contraseña actual y define una nueva.
+      }
+    </p>
+    <form [formGroup]="formulario" (ngSubmit)="guardar()">
+      <label for="contrasenaActual">Contraseña actual</label>
+      <input pInputText id="contrasenaActual" type="password" autocomplete="current-password" formControlName="contrasenaActual" />
+      @if (formulario.controls.contrasenaActual.touched && formulario.controls.contrasenaActual.invalid) {
+        <small>Ingresa tu contraseña actual.</small>
+      }
+      <label for="contrasenaNueva">Nueva contraseña</label>
+      <input pInputText id="contrasenaNueva" type="password" autocomplete="new-password" formControlName="contrasenaNueva" />
+      @if (formulario.controls.contrasenaNueva.touched && formulario.controls.contrasenaNueva.invalid) {
+        <small>Usa al menos 10 caracteres con letras y números.</small>
+      }
+      <label for="confirmacion">Confirmar nueva contraseña</label>
+      <input pInputText id="confirmacion" type="password" autocomplete="new-password" formControlName="confirmacion" />
+      @if (formulario.controls.confirmacion.touched && formulario.hasError('confirmacionDistinta')) {
+        <small>Las contraseñas no coinciden.</small>
+      }
+      @if (mensajeError()) {
+        <div class="error" role="alert">{{ mensajeError() }}</div>
+      }
+      <p-button type="submit" label="Guardar contraseña" [loading]="enviando()" />
+    </form>
+  </section>
+</main>

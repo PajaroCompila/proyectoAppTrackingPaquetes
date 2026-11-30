@@ -12,8 +12,9 @@ export const datosEnvioEsquema = z.object({
 });
 
 export const actualizacionEnvioEsquema = datosEnvioEsquema.extend({
-  estadoActual: z.enum(["registrado", "en_transito", "recibido", "cancelado"]),
+  estadoActual: z.enum(["registrado", "en_transito", "recibido", "cancelado"]).optional(),
 });
 export const recepcionEnvioEsquema = z.object({ envioId: z.number().int().positive() });
 export const recepcionLoteEsquema = z.object({ envioIds: z.array(z.number().int().positive()).min(1).max(100) });
 export const recepcionDespachosEsquema = z.object({ despachoIds: z.array(z.number().int().positive()).min(1).max(100) });
+export const anulacionPaqueteEsquema = z.object({ motivo: texto("El motivo de la anulación", 250).refine((motivo) => motivo.length >= 5, "Describe el motivo de la anulación (mínimo 5 caracteres)") });

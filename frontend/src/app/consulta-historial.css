@@ -1,0 +1,8 @@
+.consulta-historial { margin-top: 20px; }
+.consulta-historial h3 { margin: 0 0 10px; color: #29435f; font-size: 0.8rem; }
+.consulta-historial ol { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-left: 2px solid #c4d3e2; }
+.consulta-historial li { position: relative; display: grid; gap: 3px; padding: 0 0 13px 16px; }
+.consulta-historial li::before { content: ''; position: absolute; top: 4px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: #2f7df6; }
+.consulta-historial li[data-tipo='anulacion']::before { background: #b8848a; }
+.consulta-historial strong { color: #172033; font-size: 0.78rem; }
+.consulta-historial span, .consulta-historial small { color: #61708a; font-size: 0.7rem; }

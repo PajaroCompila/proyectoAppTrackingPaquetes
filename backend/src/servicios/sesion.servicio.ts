@@ -7,7 +7,15 @@ export class ServicioSesion {
     private readonly duracion: string,
   ) {}
   crearToken(identidad: IdentidadAutenticada): string {
-    return jwt.sign(identidad, this.secreto as Secret, {
+    const contenido = {
+      usuarioId: identidad.usuarioId,
+      nombreUsuario: identidad.nombreUsuario,
+      rol: identidad.rol,
+      sucursalId: identidad.sucursalId,
+      nombreCompleto: identidad.nombreCompleto,
+      versionSesion: identidad.versionSesion ?? 0,
+    };
+    return jwt.sign(contenido, this.secreto as Secret, {
       expiresIn: this.duracion as SignOptions["expiresIn"],
     });
   }
@@ -19,6 +27,7 @@ export class ServicioSesion {
         typeof contenido.usuarioId !== "number" ||
         typeof contenido.nombreUsuario !== "string" ||
         typeof contenido.sucursalId !== "number" ||
+        typeof contenido.versionSesion !== "number" ||
         !["usuario", "supervisor", "administrador"].includes(
           String(contenido.rol),
         )
@@ -30,6 +39,7 @@ export class ServicioSesion {
         rol: contenido.rol as IdentidadAutenticada["rol"],
         sucursalId: contenido.sucursalId,
         nombreCompleto: typeof contenido.nombreCompleto === "string" ? contenido.nombreCompleto : contenido.nombreUsuario,
+        versionSesion: contenido.versionSesion,
       };
     } catch {
       throw new ErrorAplicacion(

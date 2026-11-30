@@ -7,7 +7,7 @@ import { ControladorUsuarios } from "./controladores/usuarios.controlador.js";
 import { ControladorSucursales } from "./controladores/sucursales.controlador.js";
 import { ControladorEnvios } from "./controladores/envios.controlador.js";
 import { ControladorDespachos } from "./controladores/despachos.controlador.js";
-import { autenticar, exigirOrigen } from "./middlewares/autenticacion.js";
+import { agregarCabecerasSeguridad, autenticar, exigirOrigen } from "./middlewares/autenticacion.js";
 import { manejarErrores } from "./middlewares/errores.js";
 import type { RepositorioUsuarios } from "./repositorios/usuarios.repositorio.js";
 import type { RepositorioSucursales } from "./repositorios/sucursales.repositorio.js";
@@ -17,6 +17,7 @@ import { ServicioSesion } from "./servicios/sesion.servicio.js";
 import { ServicioUsuarios } from "./servicios/usuarios.servicio.js";
 import { ServicioSucursales } from "./servicios/sucursales.servicio.js";
 import { ServicioEnvios } from "./servicios/envios.servicio.js";
+import { ServicioLimiteIntentos } from "./servicios/limiteIntentos.servicio.js";
 
 export function crearAplicacion(
   configuracion: Configuracion,
@@ -24,6 +25,7 @@ export function crearAplicacion(
   repositorioSucursales?: RepositorioSucursales,
   repositorioEnvios?: RepositorioEnvios,
   repositorioDespachos?: RepositorioDespachosSql,
+  limiteIntentos: ServicioLimiteIntentos = new ServicioLimiteIntentos(),
 ): Express {
   const aplicacion = express();
   const usuarios = new ServicioUsuarios(repositorio);
@@ -35,6 +37,7 @@ export function crearAplicacion(
     usuarios,
     sesion,
     configuracion,
+    limiteIntentos,
   );
   const controladorUsuarios = new ControladorUsuarios(usuarios);
   const sucursales = repositorioSucursales
@@ -51,8 +54,10 @@ export function crearAplicacion(
     ? new ControladorDespachos(repositorioDespachos)
     : null;
   const requiereSesion = autenticar(sesion, usuarios);
+  const requiereSesionConCambioPendiente = autenticar(sesion, usuarios, { permitirCambioPendiente: true });
 
   aplicacion.disable("x-powered-by");
+  aplicacion.use(agregarCabecerasSeguridad(configuracion.produccion));
   aplicacion.use(
     cors({
       origin: configuracion.origenFrontend,
@@ -65,8 +70,10 @@ export function crearAplicacion(
   aplicacion.use(exigirOrigen(configuracion.origenFrontend));
 
   aplicacion.post("/api/sesion/iniciar", autenticacion.iniciar);
-  aplicacion.get("/api/sesion/actual", requiereSesion, autenticacion.actual);
-  aplicacion.post("/api/sesion/cerrar", requiereSesion, autenticacion.cerrar);
+  aplicacion.get("/api/sesion/actual", requiereSesionConCambioPendiente, autenticacion.actual);
+  aplicacion.post("/api/sesion/cerrar", requiereSesionConCambioPendiente, autenticacion.cerrar);
+  aplicacion.post("/api/sesion/contrasena", requiereSesionConCambioPendiente, autenticacion.cambiarContrasena);
+  aplicacion.get("/api/auditoria", requiereSesion, controladorUsuarios.listarAuditoria);
   aplicacion.post("/api/usuarios", requiereSesion, controladorUsuarios.crear);
   aplicacion.get("/api/usuarios", requiereSesion, controladorUsuarios.listar);
   aplicacion.patch(
@@ -97,11 +104,13 @@ export function crearAplicacion(
     );
   }
   if (controladorEnvios) {
+    aplicacion.get("/api/envios/guia/:numeroGuia/historial", requiereSesion, controladorEnvios.consultarHistorial);
     aplicacion.get("/api/envios/guia/:numeroGuia", requiereSesion, controladorEnvios.consultar);
     aplicacion.get("/api/envios", requiereSesion, controladorEnvios.listar);
     aplicacion.post("/api/envios", requiereSesion, controladorEnvios.crear);
     aplicacion.patch("/api/envios/:envioId", requiereSesion, controladorEnvios.actualizar);
     aplicacion.delete("/api/envios/:envioId", requiereSesion, controladorEnvios.eliminar);
+    aplicacion.post("/api/envios/:envioId/anular", requiereSesion, controladorEnvios.anular);
     aplicacion.get("/api/recepciones", requiereSesion, controladorEnvios.listarRecepciones);
     aplicacion.get("/api/recepciones/despachos", requiereSesion, controladorEnvios.listarRecepcionesDespachos);
     aplicacion.post("/api/recepciones/despachos/lote", requiereSesion, controladorEnvios.registrarRecepcionesDespachos);

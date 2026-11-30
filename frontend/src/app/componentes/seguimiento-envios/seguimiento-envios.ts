@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Paginador, type EstadoPagina } from '../paginador/paginador';
 import { forkJoin, map } from 'rxjs';
 import type { EstadoEnvio } from '../../modelos/envio';
 import type { Rol } from '../../modelos/sesion';
@@ -12,7 +13,7 @@ import { PestanasOperacion } from '../pestanas-operacion/pestanas-operacion';
 
 @Component({
   selector: 'app-seguimiento-envios',
-  imports: [DatePipe, FormsModule, CodigoBarras, PestanasOperacion],
+  imports: [DatePipe, FormsModule, Paginador, CodigoBarras, PestanasOperacion],
   templateUrl: './seguimiento-envios.html',
   styleUrl: './seguimiento-envios.css',
 })
@@ -25,6 +26,8 @@ export class SeguimientoEnvios {
   readonly recibidos = signal<RegistroOperacion[]>([]);
   readonly cargando = signal(true);
   readonly mensaje = signal('');
+  readonly primerRegistro = signal(0);
+  readonly registrosPorPagina = signal(10);
   readonly esAdministrador = computed(() => this.rolUsuario() === 'administrador');
   protected usuario = '';
   protected sucursal = '';
@@ -50,6 +53,7 @@ export class SeguimientoEnvios {
     this.mensaje.set('');
     this.registros.set([]);
     this.recibidos.set([]);
+    this.primerRegistro.set(0);
     const registros = this.tipo() === 'paquetes'
       ? this.paquetes.listar().pipe(map(lista => lista.map(registroPaquete)))
       : this.envios.listar().pipe(map(lista => lista.map(registroDespacho)));
@@ -84,7 +88,18 @@ export class SeguimientoEnvios {
     );
   }
 
+  protected paginados(registros: RegistroOperacion[]): RegistroOperacion[] {
+    const primero = this.primerRegistro() < registros.length ? this.primerRegistro() : 0;
+    return registros.slice(primero, primero + this.registrosPorPagina());
+  }
+
+  protected cambiarPagina(estado: EstadoPagina): void {
+    this.primerRegistro.set(estado.primerRegistro);
+    this.registrosPorPagina.set(estado.registrosPorPagina);
+  }
+
   protected limpiarFiltros(): void {
+    this.primerRegistro.set(0);
     this.usuario = ''; this.sucursal = ''; this.guia = ''; this.fecha = ''; this.estado = '';
   }
 

@@ -28,9 +28,24 @@ export interface PaqueteConSeguimiento extends Envio {
   puntoDestino: string | null;
 }
 export type DatosEnvio = Omit<Envio, "envioId" | "numeroGuia" | "usuarioQueRegistraId" | "usuarioEnPosesionId" | "enPosesion" | "nombreUsuario" | "estadoActual" | "fechaCreacion">;
-export type ActualizacionEnvio = DatosEnvio & { estadoActual: EstadoEnvio };
+export type ActualizacionEnvio = DatosEnvio & { estadoActual?: EstadoEnvio };
 export type SeguimientoEnvio = Pick<
   PaqueteConSeguimiento,
-  "usuarioEnPosesionId" | "enPosesion" | "numeroGuia" | "puntoOrigen" | "puntoDestino" | "descripcion" | "cantidadPaquetes" | "estadoActual" | "fechaCreacion"
+  "envioId" | "usuarioEnPosesionId" | "enPosesion" | "numeroGuia" | "puntoOrigen" | "puntoDestino" | "descripcion" | "cantidadPaquetes" | "estadoActual" | "fechaCreacion"
 >;
 export type AlcanceEnvios = IdentidadAutenticada;
+
+export type TipoMovimiento = "registro" | "envio" | "custodia_previa_envio" | "recepcion_en_transito" | "entrega_final" | "anulacion";
+export interface MovimientoPaquete {
+  ordenEvento: number;
+  tipo: TipoMovimiento;
+  fecha: Date;
+  usuarioId: number;
+  responsable: string;
+  rolResponsable: string;
+  sucursalResponsable: string;
+  guiaEnvio: string | null;
+  puntoOrigen: string | null;
+  puntoDestino: string | null;
+  detalle: string | null;
+}

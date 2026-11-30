@@ -77,6 +77,8 @@
       <app-inicio-sesion (volver)="volverAlInicio()" (ingresoCorrecto)="continuarConsulta()" />
     }
   </div>
+} @else if (cambioContrasenaPendiente()) {
+  <app-cambio-contrasena [obligatorio]="true" (cerrado)="cerrarSesion()" />
 } @else {
   <div class="aplicacion">
     <svg class="iconos-sistema" aria-hidden="true">
@@ -111,6 +113,10 @@
         />
       </symbol>
       <symbol id="icono-volver" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18" /></symbol>
+      <symbol id="icono-contrasena" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+      </symbol>
       <symbol id="icono-salir" viewBox="0 0 24 24">
         <path d="M10 4H4v16h6M14 8l4 4-4 4M8 12h10" />
       </symbol>
@@ -180,6 +186,10 @@
         <button class="menu-enlace volver-portada" type="button" (click)="volverAlInicio()">
           <svg class="menu-icono" aria-hidden="true"><use href="#icono-volver" /></svg
           ><span>Volver al portal</span>
+        </button>
+        <button class="menu-enlace" type="button" (click)="abrirCambioContrasena()">
+          <svg class="menu-icono" aria-hidden="true"><use href="#icono-contrasena" /></svg
+          ><span>Cambiar contraseña</span>
         </button>
         <button class="menu-enlace" type="button" (click)="cerrarSesion()">
           <svg class="menu-icono" aria-hidden="true"><use href="#icono-salir" /></svg
@@ -264,6 +274,12 @@
           (cerrarVista)="crearUsuarioVisible.set(false)"
         />
       }
+      @if (cambioContrasenaVisible()) {
+        <app-cambio-contrasena
+          (cerrado)="cambioContrasenaVisible.set(false)"
+          (contrasenaCambiada)="cambioContrasenaVisible.set(false)"
+        />
+      }
 
       <footer class="pie-pagina">
         <img src="icono-usuario.png" alt="Logotipo de Pájaro Azul" />
@@ -303,6 +319,25 @@
           </span>
           <small class="mapa-ayuda">Pulsa el mapa para ampliarlo</small>
         </button>
+        }
+        @if (movimientosConsultados().length) {
+          <section class="consulta-historial" aria-labelledby="titulo-historial-guia">
+            <h3 id="titulo-historial-guia">Historial de movimientos</h3>
+            <ol>
+              @for (movimiento of movimientosConsultados(); track movimiento.ordenEvento) {
+                <li [attr.data-tipo]="movimiento.tipo">
+                  <strong>{{ nombreMovimiento(movimiento.tipo) }}</strong>
+                  <span>{{ movimiento.fecha | date: 'dd/MM/yyyy, h:mm:ss a' }} · {{ movimiento.responsable }} ({{ movimiento.sucursalResponsable }})</span>
+                  @if (movimiento.guiaEnvio) {
+                    <small>{{ movimiento.guiaEnvio }} · {{ movimiento.puntoOrigen }} → {{ movimiento.puntoDestino }}</small>
+                  }
+                  @if (movimiento.detalle) {
+                    <small>{{ movimiento.detalle }}</small>
+                  }
+                </li>
+              }
+            </ol>
+          </section>
         }
       } @else {
         <span class="seccion-etiqueta">SEGUIMIENTO</span>

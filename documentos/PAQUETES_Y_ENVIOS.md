@@ -12,7 +12,13 @@ la sucursal del usuario; el destino se selecciona al registrar el envio.
 No se solicita placa ni nombre de conductor. Los paquetes registrados quedan disponibles
 inmediatamente, sin recibirlos previamente en origen.
 
-Solo el creador puede editar o eliminar un paquete pendiente. Al incluirlo en
+Solo el creador puede editar o eliminar un paquete pendiente. La eliminacion
+fisica solo se permite mientras el paquete no tenga recepciones, envios ni
+anulacion; con historial responde 409 y debe anularse. La anulacion es logica:
+registra motivo, usuario y fecha en dbo.AnulacionesPaquete y deja el paquete
+en estado cancelado. Puede anularlo su creador mientras lo tiene en posesion,
+un supervisor (paquetes de usuarios operativos o propios) o un administrador,
+y nunca mientras forma parte de un envio activo. Al incluirlo en
 un envio pasa a en_transito y deja de estar disponible para otro envio.
 Cada paquete tiene una persona en posesion: inicialmente su creador, y al
 registrar el envio, el usuario que lo despacha. Cada recepcion transfiere la
@@ -21,10 +27,21 @@ personas y fechas. No se permite registrar dos recepciones consecutivas de
 un paquete por su poseedor actual.
 
 Las recepciones en sucursales intermedias mantienen el paquete en transito.
-Una recepcion en la sucursal de destino final lo marca recibido. El envio se
-cierra cuando todos sus paquetes llegan al destino final. Si hay paquetes en
+La recepcion final solo la registra un supervisor o administrador de la
+sucursal de destino del envio y marca el paquete recibido. Cuando la recibe un
+usuario operativo de esa sucursal (por ejemplo, un bodeguero), se registra como
+traspaso de custodia: cambia la posesion, el paquete sigue en transito y el envio
+continua abierto. El envio se cierra cuando todos sus paquetes tienen recepcion
+final. Mientras el envio esta abierto, sus paquetes no pueden incluirse en otro
+envio. Las entregas de un paquete registrado antes de cargarlo en un envio
+(por ejemplo, de Bodega a Traslados) se registran como custodia previa al envio. Si hay paquetes en
 manos de diferentes personas, el envio muestra todos los poseedores actuales.
 Los lotes se registran completos o se revierten completos ante un error.
+El historial por guia (GET /api/envios/guia/{guia}/historial) lista, en el
+orden en que ocurrieron, el registro, la asignacion a envios, los traspasos de
+custodia, las recepciones en transito, la recepcion final y la anulacion, con
+responsable, rol, sucursal y ruta. El orden lo fija la secuencia
+dbo.SecuenciaMovimientos (columna ordenEvento), no solo la fecha.
 La ruta mostrada en seguimiento
 proviene del envio contenedor; un paquete pendiente muestra Sin envio.
 
@@ -44,6 +61,10 @@ al estado registrado, sin eliminar sus recepciones anteriores.
 
 Aplicar tambien 011_quitar_placa_envios.sql. La columna anterior de placa admite
 NULL y conserva sus valores historicos, pero no se usa en el registro ni en la API.
+
+Aplicar 013_guias_recepciones_envios.sql y 014_trazabilidad_seguridad.sql
+(orden de eventos, anulaciones, auditoria administrativa, version de sesion y
+proteccion del ultimo administrador). Ver baseDatos/README.md.
 
 Aplicar 012_posesion_paquetes.sql para dejar de exigir conductor y agregar
 usuarioEnPosesionId. La migracion recupera la posesion desde las recepciones
