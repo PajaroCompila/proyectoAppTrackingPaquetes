@@ -5,6 +5,8 @@
 #
 # Uso: baseDatos/respaldo/restaurar-prueba.sh [archivo.bak]
 set -euo pipefail
+# En Git Bash (Windows) evita que las rutas del contenedor se conviertan en rutas de Windows.
+export MSYS_NO_PATHCONV=1
 
 : "${MSSQL_SA_PASSWORD:?Define MSSQL_SA_PASSWORD en el entorno}"
 CONTENEDOR="${CONTENEDOR_SQL:-apptracking-sqlserver}"

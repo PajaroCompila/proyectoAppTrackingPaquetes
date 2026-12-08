@@ -7,6 +7,9 @@
 #   CONTENEDOR_SQL     contenedor de SQL Server (por defecto apptracking-sqlserver)
 #   SQL_BASE_DATOS     base de datos a respaldar (por defecto TrackingPaquetes)
 set -euo pipefail
+# En Git Bash (Windows) evita que las rutas del contenedor se conviertan en rutas de Windows.
+export MSYS_NO_PATHCONV=1
+ruta_local() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
 
 : "${MSSQL_SA_PASSWORD:?Define MSSQL_SA_PASSWORD en el entorno}"
 CONTENEDOR="${CONTENEDOR_SQL:-apptracking-sqlserver}"
@@ -32,7 +35,7 @@ sqlcmd -Q "RESTORE VERIFYONLY FROM DISK = N'${CARPETA_CONTENEDOR}/${ARCHIVO}' WI
 
 echo "[3/3] Copiando el respaldo fuera del contenedor..."
 mkdir -p "$CARPETA_LOCAL"
-docker cp "${CONTENEDOR}:${CARPETA_CONTENEDOR}/${ARCHIVO}" "${CARPETA_LOCAL}/${ARCHIVO}"
+docker cp "${CONTENEDOR}:${CARPETA_CONTENEDOR}/${ARCHIVO}" "$(ruta_local "${CARPETA_LOCAL}/${ARCHIVO}")"
 sha256sum "${CARPETA_LOCAL}/${ARCHIVO}" > "${CARPETA_LOCAL}/${ARCHIVO}.sha256"
 
 echo "Respaldo verificado: respaldos/${ARCHIVO}"
