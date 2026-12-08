@@ -8,3 +8,6 @@
 *.exe
 ~$*
 .DS_Store
+
+# Respaldos de base de datos generados localmente
+respaldos/
