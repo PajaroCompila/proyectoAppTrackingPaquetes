@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { RepositorioDespachosSql } from '../repositorios/despachos.repositorio.js';
 import { ErrorAplicacion } from '../utilidades/errorAplicacion.js';
 
-const esquema = z.object({
+export const despachoEsquema = z.object({
   puntoDestinoId: z.number().int().positive(),
   envioIds: z.array(z.number().int().positive()).min(1).max(100),
 });
@@ -36,7 +36,7 @@ export class ControladorDespachos {
   };
 
   crear = async (solicitud: Request, respuesta: Response) => {
-    const datos = esquema.parse(solicitud.body);
+    const datos = despachoEsquema.parse(solicitud.body);
     const creado = await this.repositorio.crear(solicitud.identidad!, datos);
     if (!creado) {
       throw new ErrorAplicacion(400, 'DESPACHO_INVALIDO', 'Verifica las guías y la sucursal de destino');

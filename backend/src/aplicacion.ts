@@ -1,14 +1,18 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
+import swaggerUi from "swagger-ui-express";
 import type { Configuracion } from "./configuracion/entorno.js";
 import { ControladorAutenticacion } from "./controladores/autenticacion.controlador.js";
 import { ControladorUsuarios } from "./controladores/usuarios.controlador.js";
 import { ControladorSucursales } from "./controladores/sucursales.controlador.js";
 import { ControladorEnvios } from "./controladores/envios.controlador.js";
 import { ControladorDespachos } from "./controladores/despachos.controlador.js";
-import { agregarCabecerasSeguridad, autenticar, exigirOrigen } from "./middlewares/autenticacion.js";
-import { manejarErrores } from "./middlewares/errores.js";
+import { autenticar, exigirOrigen } from "./middlewares/autenticacion.js";
+import { crearManejadorErrores } from "./middlewares/errores.js";
+import { escribirEnConsola, registrarSolicitudes, type EscribirBitacora } from "./middlewares/bitacora.js";
+import { cabecerasDocumentacion, cabecerasSeguridad } from "./middlewares/seguridad.js";
+import { crearEspecificacionOpenApi } from "./documentacion/openapi.js";
 import type { RepositorioUsuarios } from "./repositorios/usuarios.repositorio.js";
 import type { RepositorioSucursales } from "./repositorios/sucursales.repositorio.js";
 import type { RepositorioEnvios } from "./repositorios/envios.repositorio.js";
@@ -19,6 +23,13 @@ import { ServicioSucursales } from "./servicios/sucursales.servicio.js";
 import { ServicioEnvios } from "./servicios/envios.servicio.js";
 import { ServicioLimiteIntentos } from "./servicios/limiteIntentos.servicio.js";
 
+export interface OpcionesAplicacion {
+  /** Comprueba la conexión con la base de datos para /api/salud. */
+  verificarBaseDatos?: () => Promise<void>;
+  /** Destino de la bitácora; por defecto, la salida estándar. */
+  escribirBitacora?: EscribirBitacora;
+}
+
 export function crearAplicacion(
   configuracion: Configuracion,
   repositorio: RepositorioUsuarios,
@@ -26,8 +37,11 @@ export function crearAplicacion(
   repositorioEnvios?: RepositorioEnvios,
   repositorioDespachos?: RepositorioDespachosSql,
   limiteIntentos: ServicioLimiteIntentos = new ServicioLimiteIntentos(),
+  opciones: OpcionesAplicacion = {},
 ): Express {
   const aplicacion = express();
+  const escribirBitacora =
+    opciones.escribirBitacora ?? (process.env.VITEST ? () => undefined : escribirEnConsola);
   const usuarios = new ServicioUsuarios(repositorio);
   const sesion = new ServicioSesion(
     configuracion.tokenSecreto,
@@ -57,7 +71,8 @@ export function crearAplicacion(
   const requiereSesionConCambioPendiente = autenticar(sesion, usuarios, { permitirCambioPendiente: true });
 
   aplicacion.disable("x-powered-by");
-  aplicacion.use(agregarCabecerasSeguridad(configuracion.produccion));
+  aplicacion.use(registrarSolicitudes(escribirBitacora));
+  aplicacion.use(cabecerasSeguridad());
   aplicacion.use(
     cors({
       origin: configuracion.origenFrontend,
@@ -68,6 +83,40 @@ export function crearAplicacion(
   aplicacion.use(express.json({ limit: "20kb" }));
   aplicacion.use(cookieParser());
   aplicacion.use(exigirOrigen(configuracion.origenFrontend));
+
+  aplicacion.get("/api/salud", async (_solicitud, respuesta) => {
+    let baseDatos: "disponible" | "no_disponible" | "no_configurada" = "no_configurada";
+    if (opciones.verificarBaseDatos) {
+      try {
+        await opciones.verificarBaseDatos();
+        baseDatos = "disponible";
+      } catch {
+        baseDatos = "no_disponible";
+      }
+    }
+    const disponible = baseDatos !== "no_disponible";
+    respuesta.status(disponible ? 200 : 503).json({
+      estado: disponible ? "disponible" : "degradado",
+      baseDatos,
+      tiempoActivoSegundos: Math.round(process.uptime()),
+      fecha: new Date().toISOString(),
+    });
+  });
+  if (!configuracion.produccion) {
+    const especificacion = crearEspecificacionOpenApi();
+    aplicacion.get("/api/documentacion/openapi.json", (_solicitud, respuesta) => {
+      respuesta.json(especificacion);
+    });
+    aplicacion.use(
+      "/api/documentacion",
+      cabecerasDocumentacion(),
+      swaggerUi.serve,
+      swaggerUi.setup(especificacion, {
+        customSiteTitle: "API de App Tracking de Paquetes",
+        swaggerOptions: { withCredentials: true },
+      }),
+    );
+  }
 
   aplicacion.post("/api/sesion/iniciar", autenticacion.iniciar);
   aplicacion.get("/api/sesion/actual", requiereSesionConCambioPendiente, autenticacion.actual);
@@ -128,6 +177,6 @@ export function crearAplicacion(
     aplicacion.get("/api/despachos/paquetes", requiereSesion, controladorDespachos.listarPaquetesDisponibles);
     aplicacion.post("/api/despachos", requiereSesion, controladorDespachos.crear);
   }
-  aplicacion.use(manejarErrores);
+  aplicacion.use(crearManejadorErrores(escribirBitacora));
   return aplicacion;
 }

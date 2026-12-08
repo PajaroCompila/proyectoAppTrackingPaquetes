@@ -52,15 +52,3 @@ export function exigirOrigen(origenPermitido: string) {
     siguiente();
   };
 }
-export function agregarCabecerasSeguridad(produccion: boolean) {
-  return (_solicitud: Request, respuesta: Response, siguiente: NextFunction): void => {
-    respuesta.setHeader("X-Content-Type-Options", "nosniff");
-    respuesta.setHeader("X-Frame-Options", "DENY");
-    respuesta.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
-    respuesta.setHeader("Referrer-Policy", "no-referrer");
-    respuesta.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-    respuesta.setHeader("Cache-Control", "no-store");
-    if (produccion) respuesta.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-    siguiente();
-  };
-}
