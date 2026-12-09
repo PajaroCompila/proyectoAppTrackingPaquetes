@@ -1,4 +1,4 @@
-<main class="acceso" [class.cerrando]="cerrando">
+<main class="acceso" [class.cerrando]="cerrando()">
   <button
     class="fondo-acceso"
     type="button"
@@ -39,10 +39,10 @@
       @if (formulario.controls.contrasena.touched && formulario.controls.contrasena.invalid) {
         <small>Ingresa tu contraseña.</small>
       }
-      @if (mensajeError) {
-        <div class="error" role="alert">{{ mensajeError }}</div>
+      @if (mensajeError()) {
+        <div class="error" role="alert">{{ mensajeError() }}</div>
       }
-      <p-button type="button" label="Ingresar" [loading]="enviando" (onClick)="ingresar()" />
+      <p-button type="button" label="Ingresar" [loading]="enviando()" (onClick)="ingresar()" />
     </form>
   </section>
 </main>

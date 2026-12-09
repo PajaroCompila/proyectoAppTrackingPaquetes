@@ -6,8 +6,8 @@
   <app-pestanas-operacion base="seguimiento" [valor]="tipo()" (cambiar)="cambiarTipo($event)" />
   <div id="seguimiento-contenido" role="tabpanel" [attr.aria-labelledby]="'seguimiento-'+tipo()">
     <div class="vista-seguimiento" role="group" aria-label="Registros a consultar">
-      <button type="button" [attr.aria-pressed]="vista()==='registros'" (click)="vista.set('registros')">{{ esAdministrador() ? 'Todos los registros' : 'Mis registros' }}</button>
-      <button type="button" [attr.aria-pressed]="vista()==='recibidos'" (click)="vista.set('recibidos')">Recibidos</button>
+      <button type="button" [attr.aria-pressed]="vista()==='registros'" (click)="vista.set('registros'); primerRegistro.set(0)">{{ esAdministrador() ? 'Todos los registros' : 'Mis registros' }}</button>
+      <button type="button" [attr.aria-pressed]="vista()==='recibidos'" (click)="vista.set('recibidos'); primerRegistro.set(0)">Recibidos</button>
     </div>
     <div class="filtros" aria-label="Filtros de seguimiento">
       <label>Usuario<input type="search" [(ngModel)]="usuario" placeholder="Nombre de usuario" /></label>
@@ -22,10 +22,11 @@
       @else if (mensaje()) { <p role="alert">{{ mensaje() }} <button type="button" (click)="cargar()" title="Volver a cargar" aria-label="Volver a cargar"><svg class="icono-accion" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M18.4 16.7A8 8 0 1 1 20 12"/></svg></button></p> }
       @else if (filtrados().length === 0) { <p>No hay {{ tipo() }} para mostrar.</p> }
       @else {
+        @let registrosFiltrados = filtrados();
         <table>
           <thead><tr><th>Guía</th><th>Usuario</th><th>En posesión de</th><th>Origen</th><th>Destino</th><th>{{ vista()==='recibidos' ? 'Fecha de recepción' : 'Fecha de registro' }}</th><th>Estado</th></tr></thead>
           <tbody>
-            @for (registro of filtrados(); track registro.clave) {
+            @for (registro of paginados(registrosFiltrados); track registro.clave) {
               <tr>
                 <td class="guia"><button type="button" title="Ver detalle" (click)="abrirDetalle.emit(registro.numeroGuia)">{{ registro.numeroGuia }}</button><app-codigo-barras [valor]="registro.numeroGuia" /></td>
                 <td>{{ registro.nombreUsuario }}</td><td>{{ registro.enPosesion }}</td>
@@ -36,6 +37,14 @@
             }
           </tbody>
         </table>
+        @if (registrosFiltrados.length > 10) {
+          <app-paginador
+            [totalRegistros]="registrosFiltrados.length"
+            [primerRegistro]="primerRegistro() < registrosFiltrados.length ? primerRegistro() : 0"
+            [registrosPorPagina]="registrosPorPagina()"
+            (cambiar)="cambiarPagina($event)"
+          />
+        }
       }
     </div>
   </div>

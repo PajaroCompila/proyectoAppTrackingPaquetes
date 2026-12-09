@@ -1,3 +1,6 @@
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
 USE TrackingPaquetes;
 GO
 IF COL_LENGTH('dbo.Despachos','numeroGuia') IS NULL

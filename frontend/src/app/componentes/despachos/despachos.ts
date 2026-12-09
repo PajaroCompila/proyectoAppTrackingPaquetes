@@ -53,7 +53,7 @@ export class Despachos {
       next: ({ despachos, paquetes, sucursales }) => {
         this.despachos.set(despachos);
         this.paquetesDisponibles.set(paquetes);
-        this.sucursales.set(sucursales);
+        this.sucursales.set(sucursales.filter((sucursal) => sucursal.activo));
         this.cargando.set(false);
       },
       error: (error) => {

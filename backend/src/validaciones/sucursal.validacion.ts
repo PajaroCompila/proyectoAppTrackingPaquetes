@@ -9,4 +9,5 @@ export const datosSucursalEsquema = z.object({
   departamentoCodigo: z.string().trim().regex(/^\d{2}$/, "Selecciona un departamento válido"),
   ciudadCodigo: z.string().trim().regex(/^\d{4}$/, "Selecciona una ciudad válida"),
   telefono: texto("El teléfono", 30),
+  activo: z.boolean().optional(),
 });

@@ -16,6 +16,9 @@ export class ControladorUsuarios {
       );
     respuesta.json(await this.usuarios.listar(solicitud.identidad));
   };
+  listarAuditoria = async (solicitud: Request, respuesta: Response): Promise<void> => {
+    respuesta.json(await this.usuarios.listarAuditoria(solicitud.identidad!));
+  };
   crear = async (solicitud: Request, respuesta: Response): Promise<void> => {
     if (!solicitud.identidad)
       throw new ErrorAplicacion(

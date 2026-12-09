@@ -2,7 +2,7 @@ import sql from 'mssql';
 import type { RecepcionDespacho } from '../modelos/despacho.js';
 import type { Configuracion } from '../configuracion/entorno.js';
 import { obtenerConexion } from '../baseDatos/conexion.js';
-import type { ActualizacionEnvio, DatosEnvio, Envio, PaqueteConSeguimiento, EnvioRecibido, SeguimientoEnvio, DatosRecepcion, RecepcionEnvio } from '../modelos/envio.js';
+import type { ActualizacionEnvio, DatosEnvio, Envio, PaqueteConSeguimiento, EnvioRecibido, SeguimientoEnvio, DatosRecepcion, RecepcionEnvio, MovimientoPaquete } from '../modelos/envio.js';
 import type { IdentidadAutenticada } from '../modelos/usuario.js';
 import { ErrorAplicacion } from '../utilidades/errorAplicacion.js';
 
@@ -31,11 +31,13 @@ export interface RepositorioEnvios {
   actualizar(envioId: number, identidad: IdentidadAutenticada, datos: ActualizacionEnvio): Promise<Envio | null>;
   eliminar(envioId: number, identidad: IdentidadAutenticada): Promise<boolean>;
   buscarPorGuia(numeroGuia: string, buscarPorTerminacion: boolean): Promise<SeguimientoEnvio | null>;
-  listarRecepciones(): Promise<RecepcionEnvio[]>;
-  usuariosActivos(): Promise<{usuarioId:number; nombreUsuario:string}[]>;
+  anular(envioId: number, identidad: IdentidadAutenticada, motivo: string): Promise<Envio>;
+  listarMovimientos(envioId: number): Promise<MovimientoPaquete[]>;
+  listarRecepciones(identidad: IdentidadAutenticada): Promise<RecepcionEnvio[]>;
+  usuariosActivos(identidad: IdentidadAutenticada): Promise<{usuarioId:number; nombreUsuario:string}[]>;
   registrarRecepcion(datos: DatosRecepcion): Promise<RecepcionEnvio | null>;
   registrarRecepciones(envioIds: number[], usuarioRecibeId: number): Promise<RecepcionEnvio[] | null>;
-  listarRecepcionesDespachos(): Promise<RecepcionDespacho[]>;
+  listarRecepcionesDespachos(identidad: IdentidadAutenticada): Promise<RecepcionDespacho[]>;
   registrarRecepcionesDespachos(despachoIds: number[], usuarioRecibeId: number): Promise<RecepcionDespacho[] | null>;
 }
 
@@ -99,7 +101,7 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
     const conexion = await obtenerConexion(this.configuracion);
     const resultado = await conexion.request().input('numeroGuia', sql.VarChar(20), numeroGuia)
       .input('terminacion', sql.VarChar(21), `%${numeroGuia}`).query<SeguimientoEnvio>(`
-        SELECT TOP (1) e.numeroGuia, ruta.puntoOrigen, ruta.puntoDestino,
+        SELECT TOP (1) e.envioId, e.numeroGuia, ruta.puntoOrigen, ruta.puntoDestino,
           e.descripcion,e.cantidadPaquetes,e.estadoActual,e.fechaCreacion, ${columnasPosesion}
         FROM ${tablaPaquetes} ${ruta}
         WHERE ${buscarPorTerminacion ? 'e.numeroGuia LIKE @terminacion' : 'e.numeroGuia=@numeroGuia'}
@@ -123,26 +125,122 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
 
   async eliminar(envioId: number, identidad: IdentidadAutenticada): Promise<boolean> {
     const conexion = await obtenerConexion(this.configuracion);
+    // Solo se elimina fisicamente un paquete sin movimientos; con historial debe anularse.
     const resultado = await conexion.request().input('envioId', sql.Int, envioId)
-      .input('usuarioId', sql.Int, identidad.usuarioId).query(`
-        DELETE dbo.Envios WHERE envioId=@envioId AND usuarioQueRegistraId=@usuarioId AND estadoActual='registrado'
-          AND NOT EXISTS (SELECT 1 FROM dbo.DespachoPaquetes dp WHERE dp.envioId=@envioId)`);
-    if (!(resultado.rowsAffected[0] ?? 0)) throw new ErrorAplicacion(409, 'PAQUETE_NO_EDITABLE', 'Solo puedes eliminar tus paquetes pendientes de envio');
+      .input('usuarioId', sql.Int, identidad.usuarioId).query<{ resultado: string }>(`
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+        DECLARE @resultado VARCHAR(30) = 'NO_EXISTE';
+        IF EXISTS (SELECT 1 FROM dbo.Envios WITH (UPDLOCK, HOLDLOCK) WHERE envioId=@envioId)
+        BEGIN
+          IF EXISTS (SELECT 1 FROM dbo.RecepcionesEnvio WHERE envioId=@envioId)
+            OR EXISTS (SELECT 1 FROM dbo.DespachoPaquetes WHERE envioId=@envioId)
+            OR EXISTS (SELECT 1 FROM dbo.AnulacionesPaquete WHERE envioId=@envioId)
+            SET @resultado = 'CON_HISTORIAL';
+          ELSE IF EXISTS (SELECT 1 FROM dbo.Envios WHERE envioId=@envioId AND usuarioQueRegistraId=@usuarioId
+            AND usuarioEnPosesionId=@usuarioId AND estadoActual='registrado')
+          BEGIN
+            DELETE dbo.Envios WHERE envioId=@envioId;
+            SET @resultado = 'ELIMINADO';
+          END
+          ELSE SET @resultado = 'NO_PERMITIDO';
+        END;
+        COMMIT;
+        SELECT @resultado resultado;`);
+    const estado = resultado.recordset[0]?.resultado;
+    if (estado === 'NO_EXISTE') return false;
+    if (estado === 'CON_HISTORIAL') throw new ErrorAplicacion(409, 'PAQUETE_CON_HISTORIAL', 'El paquete ya tiene movimientos registrados; no se puede eliminar, solo anular');
+    if (estado !== 'ELIMINADO') throw new ErrorAplicacion(409, 'PAQUETE_NO_EDITABLE', 'Solo puedes eliminar tus paquetes pendientes de envio');
     return true;
   }
 
-  async listarRecepciones() {
-    const c = await obtenerConexion(this.configuracion);
-    return (await c.request().query<RecepcionEnvio>(`SELECT r.recepcionId,r.envioId,e.numeroGuia,
-      r.usuarioRecibeId,u.nombreUsuario,r.entregaFinal,r.fechaRecepcion FROM dbo.RecepcionesEnvio r
-      JOIN dbo.Envios e ON e.envioId=r.envioId JOIN dbo.Usuarios u ON u.usuarioId=r.usuarioRecibeId
-      ORDER BY r.fechaRecepcion DESC`)).recordset;
+  async anular(envioId: number, identidad: IdentidadAutenticada, motivo: string): Promise<Envio> {
+    const conexion = await obtenerConexion(this.configuracion);
+    const resultado = await conexion.request().input('envioId', sql.Int, envioId)
+      .input('usuarioId', sql.Int, identidad.usuarioId).input('rol', sql.VarChar(20), identidad.rol)
+      .input('motivo', sql.NVarChar(250), motivo).query<Envio & { resultado: string }>(`
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+        DECLARE @estado VARCHAR(20), @creadorId INT, @poseedorId INT, @rolCreador VARCHAR(20), @resultado VARCHAR(30);
+        SELECT @estado=e.estadoActual, @creadorId=e.usuarioQueRegistraId, @poseedorId=e.usuarioEnPosesionId, @rolCreador=u.rol
+        FROM dbo.Envios e WITH (UPDLOCK, HOLDLOCK) JOIN dbo.Usuarios u ON u.usuarioId=e.usuarioQueRegistraId
+        WHERE e.envioId=@envioId;
+        IF @estado IS NULL SET @resultado='NO_EXISTE';
+        ELSE IF @estado NOT IN ('registrado','en_transito') SET @resultado='ESTADO_NO_ANULABLE';
+        ELSE IF EXISTS (SELECT 1 FROM dbo.DespachoPaquetes dp JOIN dbo.Despachos d ON d.despachoId=dp.despachoId
+          WHERE dp.envioId=@envioId AND d.estado='despachado') SET @resultado='EN_ENVIO_ACTIVO';
+        ELSE IF NOT (@rol='administrador' OR (@creadorId=@usuarioId AND @poseedorId=@usuarioId)
+          OR (@rol='supervisor' AND (@rolCreador='usuario' OR @creadorId=@usuarioId))) SET @resultado='NO_PERMITIDO';
+        ELSE
+        BEGIN
+          INSERT dbo.AnulacionesPaquete(envioId, usuarioAnulaId, estadoAnterior, motivo) VALUES(@envioId, @usuarioId, @estado, @motivo);
+          UPDATE dbo.Envios SET estadoActual='cancelado' WHERE envioId=@envioId;
+          SET @resultado='ANULADO';
+        END;
+        IF @resultado='ANULADO' COMMIT; ELSE ROLLBACK;
+        IF @resultado='ANULADO' SELECT ${columnasPaquete}, @resultado resultado FROM ${tablaPaquetes} WHERE e.envioId=@envioId;
+        ELSE SELECT @resultado resultado;`);
+    const fila = resultado.recordset[0];
+    switch (fila?.resultado) {
+      case 'ANULADO': { const { resultado: _resultado, ...paquete } = fila; return paquete; }
+      case 'NO_EXISTE': throw new ErrorAplicacion(404, 'ENVIO_NO_ENCONTRADO', 'El paquete no existe');
+      case 'EN_ENVIO_ACTIVO': throw new ErrorAplicacion(409, 'PAQUETE_EN_ENVIO', 'No se puede anular un paquete que forma parte de un envio activo');
+      case 'ESTADO_NO_ANULABLE': throw new ErrorAplicacion(409, 'PAQUETE_NO_ANULABLE', 'Solo se pueden anular paquetes registrados o en transito sin envio activo');
+      default: throw new ErrorAplicacion(403, 'ACCESO_DENEGADO', 'No tienes permiso para anular este paquete');
+    }
   }
 
-  async usuariosActivos() {
+  async listarMovimientos(envioId: number): Promise<MovimientoPaquete[]> {
+    const conexion = await obtenerConexion(this.configuracion);
+    return (await conexion.request().input('envioId', sql.Int, envioId).query<MovimientoPaquete>(`
+      SELECT m.ordenEvento, m.tipo, m.fecha, m.usuarioId, CONCAT(u.nombres,' ',u.apellidos,' (',u.nombreUsuario,')') responsable,
+        u.rol rolResponsable, s.nombre sucursalResponsable, m.guiaEnvio, m.puntoOrigen, m.puntoDestino, m.detalle
+      FROM (
+        SELECT e.ordenEvento, 'registro' tipo, e.fechaCreacion fecha, e.usuarioQueRegistraId usuarioId,
+          CAST(NULL AS VARCHAR(24)) guiaEnvio, CAST(NULL AS NVARCHAR(100)) puntoOrigen, CAST(NULL AS NVARCHAR(100)) puntoDestino, CAST(NULL AS NVARCHAR(250)) detalle
+        FROM dbo.Envios e WHERE e.envioId=@envioId
+        UNION ALL
+        SELECT d.ordenEvento, 'envio', d.fechaSalida, d.usuarioDespachaId, d.numeroGuia, o.nombre, dest.nombre, NULL
+        FROM dbo.DespachoPaquetes dp JOIN dbo.Despachos d ON d.despachoId=dp.despachoId
+        JOIN dbo.Sucursales o ON o.sucursalId=d.puntoOrigenId JOIN dbo.Sucursales dest ON dest.sucursalId=d.puntoDestinoId
+        WHERE dp.envioId=@envioId
+        UNION ALL
+        SELECT r.ordenEvento,
+          CASE WHEN r.entregaFinal=1 THEN 'entrega_final'
+            WHEN d.despachoId IS NOT NULL THEN 'recepcion_en_transito' ELSE 'custodia_previa_envio' END,
+          r.fechaRecepcion, r.usuarioRecibeId, d.numeroGuia, o.nombre, dest.nombre, NULL
+        FROM dbo.RecepcionesEnvio r
+        OUTER APPLY (SELECT TOP (1) previo.despachoId, previo.numeroGuia, previo.puntoOrigenId, previo.puntoDestinoId
+          FROM dbo.DespachoPaquetes detalle JOIN dbo.Despachos previo ON previo.despachoId=detalle.despachoId
+          WHERE detalle.envioId=r.envioId AND previo.ordenEvento<r.ordenEvento ORDER BY previo.ordenEvento DESC) d
+        LEFT JOIN dbo.Sucursales o ON o.sucursalId=d.puntoOrigenId LEFT JOIN dbo.Sucursales dest ON dest.sucursalId=d.puntoDestinoId
+        WHERE r.envioId=@envioId
+        UNION ALL
+        SELECT a.ordenEvento, 'anulacion', a.fechaAnulacion, a.usuarioAnulaId, NULL, NULL, NULL, a.motivo
+        FROM dbo.AnulacionesPaquete a WHERE a.envioId=@envioId
+      ) m JOIN dbo.Usuarios u ON u.usuarioId=m.usuarioId JOIN dbo.Sucursales s ON s.sucursalId=u.sucursalId
+      ORDER BY m.ordenEvento`)).recordset;
+  }
+
+  async listarRecepciones(identidad: IdentidadAutenticada) {
     const c = await obtenerConexion(this.configuracion);
-    return (await c.request().query<{usuarioId:number;nombreUsuario:string}>(
-      'SELECT usuarioId,nombreUsuario FROM dbo.Usuarios WHERE activo=1 ORDER BY nombreUsuario')).recordset;
+    // Alcance segun ROLES_Y_PERMISOS.md: usuario, sus gestiones; supervisor, ademas las de usuarios normales.
+    return (await c.request().input('usuarioId', sql.Int, identidad.usuarioId).input('rol', sql.VarChar(20), identidad.rol)
+      .query<RecepcionEnvio>(`SELECT r.recepcionId,r.envioId,e.numeroGuia,
+      r.usuarioRecibeId,u.nombreUsuario,r.entregaFinal,r.fechaRecepcion FROM dbo.RecepcionesEnvio r
+      JOIN dbo.Envios e ON e.envioId=r.envioId JOIN dbo.Usuarios u ON u.usuarioId=r.usuarioRecibeId
+      JOIN dbo.Usuarios creador ON creador.usuarioId=e.usuarioQueRegistraId
+      WHERE @rol='administrador' OR r.usuarioRecibeId=@usuarioId OR e.usuarioQueRegistraId=@usuarioId
+        OR (@rol='supervisor' AND (u.rol='usuario' OR creador.rol='usuario'))
+      ORDER BY r.fechaRecepcion DESC, r.recepcionId DESC`)).recordset;
+  }
+
+  async usuariosActivos(identidad: IdentidadAutenticada) {
+    if (identidad.rol === 'usuario') throw new ErrorAplicacion(403, 'ACCESO_DENEGADO', 'No tienes permiso para consultar usuarios');
+    const c = await obtenerConexion(this.configuracion);
+    return (await c.request().input('usuarioId', sql.Int, identidad.usuarioId).input('rol', sql.VarChar(20), identidad.rol)
+      .query<{usuarioId:number;nombreUsuario:string}>(`SELECT usuarioId,nombreUsuario FROM dbo.Usuarios
+        WHERE activo=1 AND (@rol='administrador' OR rol='usuario' OR usuarioId=@usuarioId) ORDER BY nombreUsuario`)).recordset;
   }
 
   private async recibirPaquete(transaccion: sql.Transaction, envioId: number, usuarioRecibeId: number, recepcionDespachoId: number | null = null): Promise<RecepcionEnvio | null> {
@@ -156,7 +254,7 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
         JOIN dbo.Usuarios receptor ON receptor.usuarioId=@usuarioRecibeId AND receptor.activo=1
         WHERE e.envioId=@envioId AND e.usuarioEnPosesionId<>@usuarioRecibeId;
         SELECT @despachoId=d.despachoId,
-          @entregaFinal=CASE WHEN d.puntoDestinoId=receptor.sucursalId THEN 1 ELSE 0 END
+          @entregaFinal=CASE WHEN d.puntoDestinoId=receptor.sucursalId AND receptor.rol IN ('supervisor','administrador') THEN 1 ELSE 0 END
         FROM dbo.Despachos d WITH (UPDLOCK,HOLDLOCK)
         JOIN dbo.DespachoPaquetes dp ON dp.despachoId=d.despachoId
         JOIN dbo.Usuarios receptor ON receptor.usuarioId=@usuarioRecibeId AND receptor.activo=1
@@ -172,8 +270,7 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
           UPDATE dbo.Despachos SET estado='recibido',fechaRecepcion=SYSUTCDATETIME()
           WHERE @despachoId IS NOT NULL AND despachoId=@despachoId AND NOT EXISTS (
             SELECT 1 FROM dbo.DespachoPaquetes dp JOIN dbo.Envios e ON e.envioId=dp.envioId
-            JOIN dbo.Despachos d ON d.despachoId=dp.despachoId
-            WHERE dp.despachoId=@despachoId AND e.usuarioEnPosesionId=d.usuarioDespachaId
+            WHERE dp.despachoId=@despachoId AND e.estadoActual<>'recibido'
           );
           SELECT r.recepcionId,r.envioId,e.numeroGuia,r.usuarioRecibeId,u.nombreUsuario,r.entregaFinal,r.fechaRecepcion
           FROM dbo.RecepcionesEnvio r JOIN dbo.Envios e ON e.envioId=r.envioId
@@ -183,12 +280,16 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
 
   }
 
-  async listarRecepcionesDespachos(): Promise<RecepcionDespacho[]> {
+  async listarRecepcionesDespachos(identidad: IdentidadAutenticada): Promise<RecepcionDespacho[]> {
     const conexion = await obtenerConexion(this.configuracion);
-    return (await conexion.request().query<RecepcionDespacho>(`
+    return (await conexion.request().input('usuarioId', sql.Int, identidad.usuarioId).input('rol', sql.VarChar(20), identidad.rol)
+      .query<RecepcionDespacho>(`
       SELECT r.recepcionId,r.despachoId,d.numeroGuia,r.usuarioRecibeId,u.nombreUsuario,
         r.entregaFinal,r.cantidadPaquetes,r.fechaRecepcion FROM dbo.RecepcionesDespacho r
       JOIN dbo.Despachos d ON d.despachoId=r.despachoId JOIN dbo.Usuarios u ON u.usuarioId=r.usuarioRecibeId
+      JOIN dbo.Usuarios despachador ON despachador.usuarioId=d.usuarioDespachaId
+      WHERE @rol='administrador' OR r.usuarioRecibeId=@usuarioId OR d.usuarioDespachaId=@usuarioId
+        OR (@rol='supervisor' AND (u.rol='usuario' OR despachador.rol='usuario'))
       ORDER BY r.fechaRecepcion DESC,r.recepcionId DESC`)).recordset;
   }
 
@@ -203,7 +304,7 @@ export class RepositorioEnviosSql implements RepositorioEnvios {
         const solicitud = new sql.Request(transaccion).input('despachoId', sql.Int, despachoId)
           .input('usuarioRecibeId', sql.Int, usuarioRecibeId);
         const despacho = (await solicitud.query<{entregaFinal: boolean}>(`
-          SELECT CAST(CASE WHEN d.puntoDestinoId=u.sucursalId THEN 1 ELSE 0 END AS BIT) entregaFinal
+          SELECT CAST(CASE WHEN d.puntoDestinoId=u.sucursalId AND u.rol IN ('supervisor','administrador') THEN 1 ELSE 0 END AS BIT) entregaFinal
           FROM dbo.Despachos d WITH (UPDLOCK,HOLDLOCK)
           JOIN dbo.Usuarios u ON u.usuarioId=@usuarioRecibeId AND u.activo=1
           WHERE d.despachoId=@despachoId AND d.estado='despachado'`)).recordset[0];

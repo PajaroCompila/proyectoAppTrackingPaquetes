@@ -26,9 +26,10 @@ describe("Protección del endpoint de usuarios", () => {
   it('aplica cambios de rol e inactivacion a una sesion existente', async () => {
     const repositorio = new RepositorioUsuariosMemoria();
     const usuario = await repositorio.crear({ nombres: 'Prueba', apellidos: 'Sesion', nombreUsuario: 'prueba',
-      correoElectronico: 'prueba@example.invalid', rol: 'administrador', sucursalId: 1, contrasenaHash: 'no-utilizada' });
+      correoElectronico: 'prueba@example.invalid', rol: 'administrador', sucursalId: 1, contrasenaHash: 'no-utilizada' },
+      { debeCambiarContrasena: false });
     const sesion = new ServicioSesion(configuracion.tokenSecreto, '1h');
-    const token = sesion.crearToken({ usuarioId: usuario.usuarioId, nombreUsuario: usuario.nombreUsuario, rol: 'administrador', sucursalId: 1 });
+    const token = sesion.crearToken({ usuarioId: usuario.usuarioId, nombreUsuario: usuario.nombreUsuario, rol: 'administrador', sucursalId: 1, versionSesion: usuario.versionSesion });
     const aplicacion = crearAplicacion(configuracion, repositorio);
     const consultar = () => request(aplicacion).get('/api/usuarios').set('Cookie', `sesionTracking=${token}`);
     expect((await consultar()).status).toBe(200);

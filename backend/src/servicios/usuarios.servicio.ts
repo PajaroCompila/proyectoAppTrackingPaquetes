@@ -2,6 +2,7 @@ import argon2 from "argon2";
 import type {
   ActualizacionUsuario,
   IdentidadAutenticada,
+  RegistroAuditoria,
   RegistroUsuario,
   Rol,
   UsuarioGuardado,
@@ -9,12 +10,14 @@ import type {
 } from "../modelos/usuario.js";
 import type { RepositorioUsuarios } from "../repositorios/usuarios.repositorio.js";
 import { ErrorAplicacion } from "../utilidades/errorAplicacion.js";
-import { generarContrasenaTemporal } from "../utilidades/contrasenaTemporal.js";
+import { generarContrasenaTemporal, validarContrasenaNueva } from "../utilidades/contrasenaTemporal.js";
 import {
   normalizarCorreo,
   normalizarNombreUsuario,
   normalizarTexto,
 } from "../utilidades/normalizar.js";
+
+const opcionesHash = { type: argon2.argon2id } as const;
 
 const hacerPublico = (usuario: UsuarioGuardado): UsuarioPublico => ({
   sucursalId: usuario.sucursalId,
@@ -30,20 +33,44 @@ const hacerPublico = (usuario: UsuarioGuardado): UsuarioPublico => ({
   fechaCreacion: usuario.fechaCreacion,
 });
 
+const crearIdentidad = (usuario: UsuarioGuardado): IdentidadAutenticada => ({
+  usuarioId: usuario.usuarioId,
+  nombreUsuario: usuario.nombreUsuario,
+  rol: usuario.rol,
+  sucursalId: usuario.sucursalId,
+  nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`.trim(),
+  versionSesion: usuario.versionSesion ?? 0,
+  debeCambiarContrasena: usuario.debeCambiarContrasena,
+});
+
+function describirCambios(actual: UsuarioGuardado, cambios: ActualizacionUsuario & { nombreUsuario: string; correoElectronico: string }): string[] {
+  const descripcion: string[] = [];
+  const comparar = (campo: string, anterior: unknown, nuevo: unknown) => {
+    if (anterior !== nuevo) descripcion.push(`${campo}: ${String(anterior)} -> ${String(nuevo)}`);
+  };
+  comparar("nombres", actual.nombres, normalizarTexto(cambios.nombres));
+  comparar("apellidos", actual.apellidos, normalizarTexto(cambios.apellidos));
+  comparar("nombreUsuario", actual.nombreUsuario, cambios.nombreUsuario);
+  comparar("correoElectronico", actual.correoElectronico, cambios.correoElectronico);
+  comparar("rol", actual.rol, cambios.rol);
+  comparar("sucursalId", actual.sucursalId, cambios.sucursalId);
+  comparar("activo", Boolean(actual.activo), cambios.activo);
+  return descripcion;
+}
+
 export class ServicioUsuarios {
   constructor(private readonly repositorio: RepositorioUsuarios) {}
 
   async obtenerIdentidadActual(identidad: IdentidadAutenticada): Promise<IdentidadAutenticada> {
-    const usuario = await this.repositorio.buscarPorNombreUsuario(identidad.nombreUsuario);
-    if (!usuario || !usuario.activo || usuario.usuarioId !== identidad.usuarioId)
+    const usuario = await this.repositorio.buscarPorId(identidad.usuarioId);
+    if (
+      !usuario ||
+      !usuario.activo ||
+      usuario.nombreUsuario !== identidad.nombreUsuario ||
+      (usuario.versionSesion ?? 0) !== (identidad.versionSesion ?? -1)
+    )
       throw new ErrorAplicacion(401, "SESION_INVALIDA", "La sesión no es válida");
-    return {
-      usuarioId: usuario.usuarioId,
-      nombreUsuario: usuario.nombreUsuario,
-      nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`.trim(),
-      rol: usuario.rol,
-      sucursalId: usuario.sucursalId,
-    };
+    return crearIdentidad(usuario);
   }
 
   async listar(identidad: IdentidadAutenticada): Promise<UsuarioPublico[]> {
@@ -60,6 +87,12 @@ export class ServicioUsuarios {
           identidad.rol === "administrador" || usuario.rol === "usuario",
       )
       .map(hacerPublico);
+  }
+
+  async listarAuditoria(identidad: IdentidadAutenticada) {
+    if (identidad.rol !== "administrador")
+      throw new ErrorAplicacion(403, "ACCESO_DENEGADO", "Solo un administrador puede consultar la auditoría");
+    return this.repositorio.listarAuditoria(500);
   }
 
   private validarRolAsignable(rolCreador: Rol, rolNuevo: Rol): void {
@@ -99,7 +132,10 @@ export class ServicioUsuarios {
         "El correo electrónico ya está registrado",
       );
   }
-  private async comprobarSucursal(sucursalId: number) { if (!(await this.repositorio.existeSucursalActiva(sucursalId))) throw new ErrorAplicacion(400,"SUCURSAL_INVALIDA","Selecciona una sucursal activa"); }
+  private async comprobarSucursal(sucursalId: number) {
+    if (!(await this.repositorio.existeSucursalActiva(sucursalId)))
+      throw new ErrorAplicacion(400, "SUCURSAL_INVALIDA", "Selecciona una sucursal activa");
+  }
 
   async iniciarSesion(
     nombreUsuarioRecibido: string,
@@ -118,13 +154,33 @@ export class ServicioUsuarios {
         "CREDENCIALES_INVALIDAS",
         "El usuario o la contraseña no son correctos",
       );
-    return {
-      usuarioId: usuario.usuarioId,
-      nombreUsuario: usuario.nombreUsuario,
-      rol: usuario.rol,
-      sucursalId: usuario.sucursalId,
-      nombreCompleto: `${usuario.nombres} ${usuario.apellidos}`.trim(),
-    };
+    return crearIdentidad(usuario);
+  }
+
+  async cambiarContrasena(
+    identidad: IdentidadAutenticada,
+    contrasenaActual: string,
+    contrasenaNueva: string,
+  ): Promise<IdentidadAutenticada> {
+    const usuario = await this.repositorio.buscarPorId(identidad.usuarioId);
+    if (!usuario || !usuario.activo)
+      throw new ErrorAplicacion(401, "SESION_INVALIDA", "La sesión no es válida");
+    if (!(await argon2.verify(usuario.contrasenaHash, contrasenaActual)))
+      throw new ErrorAplicacion(400, "CONTRASENA_ACTUAL_INCORRECTA", "La contraseña actual no es correcta");
+    const problema = validarContrasenaNueva(contrasenaNueva, usuario.nombreUsuario);
+    if (problema) throw new ErrorAplicacion(400, "CONTRASENA_DEBIL", problema);
+    if (await argon2.verify(usuario.contrasenaHash, contrasenaNueva))
+      throw new ErrorAplicacion(400, "CONTRASENA_REPETIDA", "La nueva contraseña debe ser diferente de la actual");
+    const actualizado = await this.repositorio.cambiarContrasena(
+      usuario.usuarioId,
+      await argon2.hash(contrasenaNueva, opcionesHash),
+    );
+    if (!actualizado) throw new ErrorAplicacion(401, "SESION_INVALIDA", "La sesión no es válida");
+    return crearIdentidad(actualizado);
+  }
+
+  cerrarSesion(identidad: IdentidadAutenticada): Promise<void> {
+    return this.repositorio.invalidarSesiones(identidad.usuarioId);
   }
 
   async crear(identidad: IdentidadAutenticada, registro: RegistroUsuario) {
@@ -134,9 +190,7 @@ export class ServicioUsuarios {
     await this.comprobarUnicidad(nombreUsuario, correoElectronico);
     await this.comprobarSucursal(registro.sucursalId);
     const contrasenaTemporal = generarContrasenaTemporal();
-    const contrasenaHash = await argon2.hash(contrasenaTemporal, {
-      type: argon2.argon2id,
-    });
+    const contrasenaHash = await argon2.hash(contrasenaTemporal, opcionesHash);
     const guardado = await this.repositorio.crear({
       nombres: normalizarTexto(registro.nombres),
       sucursalId: registro.sucursalId,
@@ -145,6 +199,14 @@ export class ServicioUsuarios {
       correoElectronico,
       rol: registro.rol,
       contrasenaHash,
+    }, {
+      debeCambiarContrasena: true,
+      auditoria: {
+        usuarioActorId: identidad.usuarioId,
+        accion: "crear_usuario",
+        entidad: "usuario",
+        detalle: `usuario=${nombreUsuario}; rol=${registro.rol}; sucursalId=${registro.sucursalId}`,
+      },
     });
     return { usuario: hacerPublico(guardado), contrasenaTemporal };
   }
@@ -154,9 +216,7 @@ export class ServicioUsuarios {
     usuarioId: number,
     cambios: ActualizacionUsuario,
   ) {
-    const usuarioActual = (await this.repositorio.listar()).find(
-      (usuario) => usuario.usuarioId === usuarioId,
-    );
+    const usuarioActual = await this.repositorio.buscarPorId(usuarioId);
     if (!usuarioActual)
       throw new ErrorAplicacion(
         404,
@@ -172,6 +232,10 @@ export class ServicioUsuarios {
         "ACCESO_DENEGADO",
         "No tienes permiso para editar este usuario",
       );
+    if (usuarioId === identidad.usuarioId && cambios.rol !== usuarioActual.rol)
+      throw new ErrorAplicacion(403, "ROL_PROPIO", "No puedes modificar tu propio rol");
+    if (usuarioId === identidad.usuarioId && !cambios.activo)
+      throw new ErrorAplicacion(403, "DESACTIVACION_PROPIA", "No puedes desactivar tu propia cuenta");
     this.validarRolAsignable(identidad.rol, cambios.rol);
     const nombreUsuario = normalizarNombreUsuario(cambios.nombreUsuario);
     const correoElectronico = normalizarCorreo(cambios.correoElectronico);
@@ -181,8 +245,14 @@ export class ServicioUsuarios {
       ? generarContrasenaTemporal()
       : undefined;
     const contrasenaHash = contrasenaTemporal
-      ? await argon2.hash(contrasenaTemporal, { type: argon2.argon2id })
+      ? await argon2.hash(contrasenaTemporal, opcionesHash)
       : undefined;
+    const auditoria: RegistroAuditoria[] = [];
+    const descripcion = describirCambios(usuarioActual, { ...cambios, nombreUsuario, correoElectronico });
+    if (descripcion.length)
+      auditoria.push({ usuarioActorId: identidad.usuarioId, accion: "actualizar_usuario", entidad: "usuario", entidadId: usuarioId, detalle: descripcion.join("; ") });
+    if (contrasenaTemporal)
+      auditoria.push({ usuarioActorId: identidad.usuarioId, accion: "restablecer_contrasena", entidad: "usuario", entidadId: usuarioId, detalle: `usuario=${nombreUsuario}` });
     const actualizado = await this.repositorio.actualizar(usuarioId, {
       nombres: normalizarTexto(cambios.nombres),
       sucursalId: cambios.sucursalId,
@@ -192,7 +262,7 @@ export class ServicioUsuarios {
       rol: cambios.rol,
       activo: cambios.activo,
       contrasenaHash,
-    });
+    }, auditoria);
     if (!actualizado)
       throw new ErrorAplicacion(
         404,
@@ -214,9 +284,9 @@ export class ServicioUsuarios {
     const nombreUsuario = normalizarNombreUsuario(registro.nombreUsuario);
     const correoElectronico = normalizarCorreo(registro.correoElectronico);
     await this.comprobarUnicidad(nombreUsuario, correoElectronico);
-    const contrasenaHash = await argon2.hash(registro.contrasena, {
-      type: argon2.argon2id,
-    });
+    const problema = validarContrasenaNueva(registro.contrasena, nombreUsuario);
+    if (problema) throw new ErrorAplicacion(400, "CONTRASENA_DEBIL", problema);
+    const contrasenaHash = await argon2.hash(registro.contrasena, opcionesHash);
     await this.repositorio.crear({
       sucursalId: await this.repositorio.obtenerSucursalPrincipal(),
       nombres: normalizarTexto(registro.nombres),
@@ -225,6 +295,6 @@ export class ServicioUsuarios {
       correoElectronico,
       rol: "administrador",
       contrasenaHash,
-    });
+    }, { debeCambiarContrasena: false });
   }
 }

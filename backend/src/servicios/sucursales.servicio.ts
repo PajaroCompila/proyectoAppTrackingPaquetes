@@ -1,4 +1,4 @@
-import type { Sucursal } from "../modelos/usuario.js";
+import type { IdentidadAutenticada, Sucursal } from "../modelos/usuario.js";
 import type { DatosSucursal, RepositorioSucursales } from "../repositorios/sucursales.repositorio.js";
 import { ErrorAplicacion } from "../utilidades/errorAplicacion.js";
 import { normalizarTexto } from "../utilidades/normalizar.js";
@@ -14,19 +14,36 @@ export class ServicioSucursales {
     return this.repositorio.listarUbicaciones();
   }
 
-  async crear(datos: DatosSucursal): Promise<Sucursal> {
+  async crear(identidad: IdentidadAutenticada, datos: DatosSucursal): Promise<Sucursal> {
     const normalizados = this.normalizar(datos);
     await this.comprobarUbicacion(normalizados);
     await this.comprobarCodigo(normalizados.codigo);
-    return this.repositorio.crear(normalizados);
+    return this.repositorio.crear(normalizados, {
+      usuarioActorId: identidad.usuarioId, accion: "crear_sucursal", entidad: "sucursal",
+      detalle: `codigo=${normalizados.codigo}; nombre=${normalizados.nombre}`,
+    });
   }
 
-  async actualizar(sucursalId: number, datos: DatosSucursal): Promise<Sucursal> {
+  async actualizar(identidad: IdentidadAutenticada, sucursalId: number, datos: DatosSucursal): Promise<Sucursal> {
     const normalizados = this.normalizar(datos);
     await this.comprobarUbicacion(normalizados);
     const existente = await this.repositorio.buscarPorCodigo(normalizados.codigo);
     if (existente && existente.sucursalId !== sucursalId) throw new ErrorAplicacion(409, "CODIGO_DUPLICADO", "El código ya está registrado");
-    const actualizada = await this.repositorio.actualizar(sucursalId, normalizados);
+    const anterior = await this.repositorio.buscarPorId(sucursalId);
+    if (!anterior) throw new ErrorAplicacion(404, "SUCURSAL_NO_ENCONTRADA", "La sucursal no existe");
+    const desactiva = normalizados.activo === false && Boolean(anterior.activo);
+    if (desactiva) {
+      const uso = await this.repositorio.consultarUso(sucursalId);
+      if (uso.usuariosActivos > 0)
+        throw new ErrorAplicacion(409, "SUCURSAL_CON_USUARIOS", `La sucursal tiene ${uso.usuariosActivos} usuario(s) activo(s); reasígnalos antes de desactivarla`);
+      if (uso.enviosActivos > 0)
+        throw new ErrorAplicacion(409, "SUCURSAL_CON_ENVIOS", `La sucursal tiene ${uso.enviosActivos} envío(s) en curso`);
+    }
+    const accion = desactiva ? "desactivar_sucursal" : normalizados.activo === true && !anterior.activo ? "activar_sucursal" : "actualizar_sucursal";
+    const actualizada = await this.repositorio.actualizar(sucursalId, normalizados, {
+      usuarioActorId: identidad.usuarioId, accion, entidad: "sucursal",
+      detalle: `codigo=${anterior.codigo} -> ${normalizados.codigo}; nombre=${anterior.nombre} -> ${normalizados.nombre}`,
+    });
     if (!actualizada) throw new ErrorAplicacion(404, "SUCURSAL_NO_ENCONTRADA", "La sucursal no existe");
     return actualizada;
   }

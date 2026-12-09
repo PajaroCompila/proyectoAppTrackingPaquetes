@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { CrearUsuario } from './componentes/crear-usuario/crear-usuario';
 import { InicioSesion } from './componentes/inicio-sesion/inicio-sesion';
+import { CambioContrasena } from './componentes/cambio-contrasena/cambio-contrasena';
 import { Envios } from './componentes/envios/envios';
 import { Despachos } from './componentes/despachos/despachos';
 import { Recepciones } from './componentes/recepciones/recepciones';
@@ -16,7 +17,7 @@ import { ServicioSesion } from './servicios/sesion.service';
 import { map } from 'rxjs';
 import { ServicioDespachos } from './servicios/despachos.service';
 import { ServicioEnvios } from './servicios/envios.service';
-import type { SeguimientoEnvio } from './modelos/envio';
+import type { MovimientoPaquete, SeguimientoEnvio } from './modelos/envio';
 
 @Component({
   selector: 'app-root',
@@ -25,6 +26,7 @@ import type { SeguimientoEnvio } from './modelos/envio';
     FormsModule,
     InputTextModule,
     InicioSesion,
+    CambioContrasena,
     CrearUsuario,
     Sucursales,
     Envios,
@@ -36,7 +38,7 @@ import type { SeguimientoEnvio } from './modelos/envio';
     DatePipe,
   ],
   templateUrl: './app.html',
-  styleUrls: ['./app.css', './inicio-panel.css'],
+  styleUrls: ['./app.css', './inicio-panel.css', './consulta-historial.css'],
 })
 export class Aplicacion {
   protected readonly modoPresentacion = false;
@@ -67,6 +69,9 @@ export class Aplicacion {
   protected readonly mensajeConsulta = signal('');
   protected readonly mapaAmpliado = signal(false);
   protected readonly consultaPendiente = signal(false);
+  protected readonly movimientosConsultados = signal<MovimientoPaquete[]>([]);
+  protected readonly cambioContrasenaVisible = signal(false);
+  protected readonly cambioContrasenaPendiente = computed(() => this.sesion.usuario()?.debeCambiarContrasena === true);
 
   private readonly servicioDespachos = inject(ServicioDespachos);
   private readonly servicioEnvios = inject(ServicioEnvios);
@@ -133,6 +138,7 @@ export class Aplicacion {
     this.buscandoGuia.set(true);
     this.mensajeConsulta.set('');
     this.envioConsultado.set(null);
+    this.movimientosConsultados.set([]);
     const consulta = this.numeroGuia.toUpperCase().startsWith('EN-')
       ? this.servicioDespachos.consultar(this.numeroGuia).pipe(map((envio) => ({
           numeroGuia: envio.numeroGuia, puntoOrigen: envio.puntoOrigen, puntoDestino: envio.puntoDestino,
@@ -140,7 +146,10 @@ export class Aplicacion {
           estadoActual: envio.estado === 'recibido' ? 'recibido' as const : 'en_transito' as const,
           fechaCreacion: envio.fechaSalida,
         })))
-      : this.servicioEnvios.consultar(this.numeroGuia);
+      : this.servicioEnvios.consultarHistorial(this.numeroGuia).pipe(map((historial) => {
+          this.movimientosConsultados.set(historial.movimientos);
+          return historial.paquete;
+        }));
     consulta.subscribe({
       next: (envio) => {
         this.envioConsultado.set(envio);
@@ -155,7 +164,7 @@ export class Aplicacion {
 
   protected continuarConsulta(): void {
     this.panelVisible.set(false);
-    if (!this.consultaPendiente()) return;
+    if (!this.consultaPendiente() || this.cambioContrasenaPendiente()) return;
     this.consultaPendiente.set(false);
     this.ejecutarConsulta();
   }
@@ -168,7 +177,25 @@ export class Aplicacion {
   protected cerrarConsulta(): void {
     this.mapaAmpliado.set(false);
     this.envioConsultado.set(null);
+    this.movimientosConsultados.set([]);
     this.mensajeConsulta.set('');
+  }
+
+  protected nombreMovimiento(tipo: MovimientoPaquete['tipo']): string {
+    const movimientos = {
+      registro: 'Registro del paquete',
+      envio: 'Asignado a envío',
+      custodia_previa_envio: 'Traspaso de custodia',
+      recepcion_en_transito: 'Recepción en tránsito',
+      entrega_final: 'Recepción final en destino',
+      anulacion: 'Paquete anulado',
+    };
+    return movimientos[tipo];
+  }
+
+  protected abrirCambioContrasena(): void {
+    this.cambioContrasenaVisible.set(true);
+    this.cerrarMenu();
   }
 
   protected ampliarMapa(): void {
@@ -230,6 +257,7 @@ export class Aplicacion {
       this.panelVisible.set(false);
       return;
     }
+    this.cambioContrasenaVisible.set(false);
     this.sesion.cerrar().subscribe({
       next: () => {
         this.abrirInicio();

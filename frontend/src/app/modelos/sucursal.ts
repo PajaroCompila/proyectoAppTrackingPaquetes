@@ -15,4 +15,4 @@ export interface Sucursal {
 export interface Departamento { codigo: string; nombre: string; cabecera: string; }
 export interface Ciudad { codigo: string; departamentoCodigo: string; nombre: string; }
 export interface CatalogoUbicaciones { departamentos: Departamento[]; ciudades: Ciudad[]; }
-export type DatosSucursal = Pick<Sucursal, 'nombre' | 'codigo' | 'direccion' | 'departamentoCodigo' | 'ciudadCodigo' | 'telefono'>;
+export type DatosSucursal = Pick<Sucursal, 'nombre' | 'codigo' | 'direccion' | 'departamentoCodigo' | 'ciudadCodigo' | 'telefono'> & { activo?: boolean };

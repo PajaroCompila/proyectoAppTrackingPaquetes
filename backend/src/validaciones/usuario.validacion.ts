@@ -29,3 +29,7 @@ export const inicioSesionEsquema = z.object({
   nombreUsuario: textoRequerido("El nombre de usuario", 40),
   contrasena: z.string().min(1, "La contraseña es obligatoria").max(200),
 });
+export const cambioContrasenaEsquema = z.object({
+  contrasenaActual: z.string().min(1, "La contraseña actual es obligatoria").max(200),
+  contrasenaNueva: z.string().min(1, "La nueva contraseña es obligatoria").max(200),
+});

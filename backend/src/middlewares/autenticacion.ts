@@ -3,7 +3,12 @@ import type { ServicioSesion } from "../servicios/sesion.servicio.js";
 import type { ServicioUsuarios } from "../servicios/usuarios.servicio.js";
 import { ErrorAplicacion } from "../utilidades/errorAplicacion.js";
 export const NOMBRE_COOKIE = "sesionTracking";
-export function autenticar(sesion: ServicioSesion, usuarios: ServicioUsuarios) {
+
+interface OpcionesAutenticacion {
+  permitirCambioPendiente?: boolean;
+}
+
+export function autenticar(sesion: ServicioSesion, usuarios: ServicioUsuarios, opciones: OpcionesAutenticacion = {}) {
   return async (
     solicitud: Request,
     _respuesta: Response,
@@ -17,6 +22,10 @@ export function autenticar(sesion: ServicioSesion, usuarios: ServicioUsuarios) {
     try {
       const identidad = sesion.validarToken(token);
       solicitud.identidad = await usuarios.obtenerIdentidadActual(identidad);
+      if (solicitud.identidad.debeCambiarContrasena && !opciones.permitirCambioPendiente)
+        return siguiente(
+          new ErrorAplicacion(403, "CAMBIO_CONTRASENA_REQUERIDO", "Debes cambiar tu contraseña temporal antes de continuar"),
+        );
       siguiente();
     } catch (error) {
       siguiente(error);

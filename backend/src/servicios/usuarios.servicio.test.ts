@@ -90,10 +90,20 @@ describe("ServicioUsuarios: autorización y creación", () => {
     const resultado = await servicio.crear(administrador, registro);
     expect(resultado.usuario).not.toHaveProperty("contrasenaHash");
     expect(resultado.usuario).not.toHaveProperty("contrasenaTemporal");
-    expect(resultado.contrasenaTemporal).toBe("Pajaroazul1");
+    expect(resultado.contrasenaTemporal).toMatch(/^.{14}$/);
     expect(repositorio.usuarios[0]?.contrasenaHash).not.toBe(
       resultado.contrasenaTemporal,
     );
+  });
+  it("genera una contraseña temporal distinta para cada cuenta", async () => {
+    const primera = await servicio.crear(administrador, registro);
+    const segunda = await servicio.crear(administrador, {
+      ...registro,
+      nombreUsuario: "otra.cuenta",
+      correoElectronico: "otra@example.test",
+    });
+    expect(primera.contrasenaTemporal).not.toBe(segunda.contrasenaTemporal);
+    expect(repositorio.usuarios.every((cuenta) => cuenta.debeCambiarContrasena)).toBe(true);
   });
 });
 
@@ -111,12 +121,13 @@ describe("ServicioUsuarios: edición", () => {
         restablecerContrasena: true,
       },
     );
-    expect(resultado.contrasenaTemporal).toBe("Pajaroazul1");
+    expect(resultado.contrasenaTemporal).toBeDefined();
+    expect(resultado.contrasenaTemporal).not.toBe(creado.contrasenaTemporal);
     expect(repositorio.usuarios[0]?.debeCambiarContrasena).toBe(true);
     expect(
       await argon2.verify(
         repositorio.usuarios[0]!.contrasenaHash,
-        "Pajaroazul1",
+        resultado.contrasenaTemporal!,
       ),
     ).toBe(true);
   });
@@ -147,6 +158,7 @@ describe("ServicioUsuarios: inicio de sesión", () => {
       usuarioId: 7,
       activo: true,
       debeCambiarContrasena: false,
+      versionSesion: 0,
       fechaCreacion: new Date(),
       contrasenaHash: await argon2.hash("Correcta-123!"),
     });
@@ -161,6 +173,8 @@ describe("ServicioUsuarios: inicio de sesión", () => {
       rol: "usuario",
       sucursalId: 1,
       nombreCompleto: "Ana María López Ruiz",
+      versionSesion: 0,
+      debeCambiarContrasena: false,
     });
   });
 
@@ -171,6 +185,7 @@ describe("ServicioUsuarios: inicio de sesión", () => {
       usuarioId: 1,
       activo: false,
       debeCambiarContrasena: true,
+      versionSesion: 0,
       fechaCreacion: new Date(),
       contrasenaHash: await argon2.hash("Correcta-123!"),
     });
@@ -188,6 +203,7 @@ describe("ServicioUsuarios: inicio de sesión", () => {
       usuarioId: 1,
       activo: true,
       debeCambiarContrasena: true,
+      versionSesion: 0,
       fechaCreacion: new Date(),
       contrasenaHash: await argon2.hash("Correcta-123!"),
     });

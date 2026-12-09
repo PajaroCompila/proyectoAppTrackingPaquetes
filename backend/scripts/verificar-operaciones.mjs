@@ -38,15 +38,15 @@ async function autenticar(usuario) {
 
 try {
   const usuarios = (await conexion.request().query(`
-    SELECT usuarioId, nombreUsuario, rol, sucursalId,
+    SELECT usuarioId, nombreUsuario, rol, sucursalId, versionSesion,
       CONCAT(nombres, ' ', apellidos) nombreCompleto
-    FROM dbo.Usuarios WHERE activo = 1 AND sucursalId IS NOT NULL
+    FROM dbo.Usuarios WHERE activo = 1 AND debeCambiarContrasena = 0 AND sucursalId IS NOT NULL
     ORDER BY CASE WHEN rol = 'usuario' THEN 0 ELSE 1 END, usuarioId
   `)).recordset;
   const origen = usuarios[0];
-  const destino = usuarios.find(u => u.sucursalId !== origen?.sucursalId);
+  const destino = usuarios.find(u => u.sucursalId !== origen?.sucursalId && u.rol !== 'usuario');
   const intermedio = usuarios.find(u => u.sucursalId !== origen?.sucursalId && u.sucursalId !== destino?.sucursalId);
-  assert.ok(origen && destino, 'Se requieren usuarios activos en dos sucursales diferentes');
+  assert.ok(origen && destino, 'Se requiere un usuario de origen y un supervisor o administrador en otra sucursal (receptor final)');
   assert.ok(intermedio, 'Se requiere un receptor en una tercera sucursal');
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   contexto = await autenticar(origen);
@@ -205,28 +205,27 @@ try {
   await paginaIntermedia.setViewportSize({ width: 390, height: 844 });
   await paginaIntermedia.screenshot({ path: join(evidencias, 'posesion-intermedia-movil.png'), fullPage: true, animations: 'disabled' });
 
-  assert.equal((await solicitar(contexto, '/despachos')).find(d => d.despachoId === despacho.despachoId).estado, 'recibido');
-  const disponiblesIntermedio = await solicitar(intermedioContexto, '/despachos/paquetes');
-  assert.ok(disponiblesIntermedio.some(p => p.envioId === paquete.envioId));
-  assert.ok(disponiblesIntermedio.some(p => p.envioId === caja.envioId));
-  const despachoFinal = await solicitar(intermedioContexto, '/despachos', 'POST', {
+  assert.equal((await solicitar(contexto, '/despachos')).find(d => d.despachoId === despacho.despachoId).estado, 'despachado');
+  assert.ok(!(await solicitar(intermedioContexto, '/despachos/paquetes')).some(p => p.envioId === paquete.envioId));
+  await solicitar(intermedioContexto, '/despachos', 'POST', {
     puntoDestinoId: destino.sucursalId,
     envioIds: [paquete.envioId, caja.envioId],
-  }, 201);
-  assert.ok(!(await solicitar(intermedioContexto, '/despachos/paquetes')).some(p => p.envioId === paquete.envioId));
-  console.log('OK: posesion intermedia, nuevo despacho e historial por tramos');
+  }, 400);
+  console.log('OK: posesion intermedia sin cerrar el envio ni permitir un segundo envio del paquete');
 
   const final = await solicitar(destinoContexto, '/recepciones', 'POST', { envioId: paquete.envioId }, 201);
   assert.equal(final.entregaFinal, true);
-  assert.equal((await solicitar(intermedioContexto, '/despachos')).find(d => d.despachoId === despachoFinal.despachoId).estado, 'despachado');
+  assert.equal((await solicitar(contexto, '/despachos')).find(d => d.despachoId === despacho.despachoId).estado, 'despachado');
   await solicitar(destinoContexto, '/recepciones', 'POST', { envioId: paquete.envioId }, 400);
   await solicitar(destinoContexto, '/recepciones', 'POST', { envioId: caja.envioId }, 201);
   const seguimiento = await solicitar(contexto, `/envios/guia/${paquete.numeroGuia}`);
   assert.equal(seguimiento.estadoActual, 'recibido');
   assert.equal(seguimiento.usuarioEnPosesionId, destino.usuarioId);
-  assert.equal(seguimiento.puntoOrigen, despachoFinal.puntoOrigen);
-  assert.equal(seguimiento.puntoDestino, despachoFinal.puntoDestino);
-  assert.equal((await solicitar(intermedioContexto, '/despachos')).find(d => d.despachoId === despachoFinal.despachoId).estado, 'recibido');
+  assert.equal(seguimiento.puntoOrigen, despacho.puntoOrigen);
+  assert.equal(seguimiento.puntoDestino, despacho.puntoDestino);
+  assert.equal((await solicitar(contexto, '/despachos')).find(d => d.despachoId === despacho.despachoId).estado, 'recibido');
+  const historial = await solicitar(contexto, `/envios/guia/${paquete.numeroGuia}/historial`);
+  assert.deepEqual(historial.movimientos.map(m => m.tipo), ['registro', 'envio', 'recepcion_en_transito', 'entrega_final']);
   console.log('OK: recepcion final, seguimiento y cierre del envio');
 
   const cargaCompleta = [];

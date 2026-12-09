@@ -275,3 +275,12 @@
     min-height: 44px;
   }
 }
+
+.campo-estado-sucursal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.campo-estado-sucursal input {
+  width: auto;
+}

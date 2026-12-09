@@ -32,9 +32,25 @@ export class ServicioSesion {
         }),
       );
   }
+  cambiarContrasena(contrasenaActual: string, contrasenaNueva: string): Observable<void> {
+    return this.http
+      .post<{ usuario: IdentidadAutenticada }>(
+        `${API}/sesion/contrasena`,
+        { contrasenaActual, contrasenaNueva },
+        { withCredentials: true },
+      )
+      .pipe(
+        tap((respuesta) => this.usuario.set(respuesta.usuario)),
+        map(() => undefined),
+      );
+  }
   cerrar(): Observable<void> {
     return this.http
       .post<void>(`${API}/sesion/cerrar`, {}, { withCredentials: true })
-      .pipe(tap(() => this.usuario.set(null)));
+      .pipe(
+        catchError(() => of(undefined)),
+        tap(() => this.usuario.set(null)),
+        map(() => undefined),
+      );
   }
 }

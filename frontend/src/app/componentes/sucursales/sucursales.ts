@@ -52,6 +52,7 @@ export class Sucursales {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(30)],
     }),
+    activo: new FormControl(true, { nonNullable: true }),
   });
 
   constructor(private readonly servicio: ServicioSucursales) {
@@ -93,7 +94,7 @@ export class Sucursales {
 
   cancelar(): void {
     this.editando.set(null);
-    this.formulario.reset();
+    this.formulario.reset({ activo: true });
   }
 
   cambiarVista(): void {
@@ -117,7 +118,7 @@ export class Sucursales {
         this.listaVisible.set(true);
         this.cargar();
       },
-      error: () => this.mensaje.set('No fue posible guardar la sucursal'),
+      error: (error) => this.mensaje.set(error.error?.mensaje || 'No fue posible guardar la sucursal'),
     });
   }
 }
